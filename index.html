@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valhalla – Test dei matchup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1218; --panel: #171c25; --panel2: #1d2430; --line: #2a3342;
+    --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
+    --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0;
+    --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #24304a 0%, var(--bg) 60%); color: var(--fg);
+         font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 16px 60px; }
+  header { text-align: center; margin-bottom: 26px; }
+  h1 { font-family: Cinzel, serif; font-weight: 800; letter-spacing: .06em; font-size: clamp(26px, 5vw, 44px); margin: 0;
+       background: linear-gradient(180deg, #f6e7b0, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { color: var(--muted); margin-top: 6px; }
+  .lead { max-width: 720px; margin: 14px auto 0; font-size: 16px; }
+  h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; font-size: 20px; margin: 0 0 4px; color: var(--gold); }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .v { font-family: Cinzel, serif; font-size: 30px; font-weight: 800; }
+  .kpi .l { color: var(--muted); font-size: 13px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+  .grid2 section { margin-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  /* classifica */
+  .bar-row { display: grid; grid-template-columns: 28px minmax(120px, 210px) 1fr 86px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .bar-row:last-child { border-bottom: 0; }
+  .pos { font-family: Cinzel, serif; color: var(--muted); text-align: right; }
+  .pos.top { color: var(--gold); }
+  .track { height: 14px; background: var(--panel2); border-radius: 8px; position: relative; overflow: hidden; }
+  .track .fill { position: absolute; inset: 0 auto 0 0; border-radius: 8px; }
+  .track .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #556; }
+  .rec { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .rec b { font-size: 15px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap;
+          background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 75%, white); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .mai { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  /* matrice */
+  table.hm { border-collapse: separate; border-spacing: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  table.hm th { font-weight: 500; }
+  table.hm thead th { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; height: 130px; padding: 4px 2px; }
+  table.hm tbody th { text-align: right; white-space: nowrap; padding-right: 6px; }
+  table.hm td { width: 52px; min-width: 52px; height: 40px; text-align: center; border-radius: 6px; background: var(--panel2); line-height: 1.1; }
+  table.hm td .r { font-size: 10px; opacity: .75; }
+  table.hm td.self { background: repeating-linear-gradient(45deg, #222a36, #222a36 4px, #1b212b 4px, #1b212b 8px); }
+  table.hm td.empty { color: #445; }
+  .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+  /* tabelle */
+  table.list { width: 100%; border-collapse: collapse; }
+  table.list th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.list td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.list td.n { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .match { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .score { font-family: Cinzel, serif; font-weight: 800; font-size: 16px; padding: 0 4px; }
+  .com { color: var(--muted); font-size: 13px; margin-top: 4px; font-style: italic; }
+  .win { outline: 2px solid var(--gold); outline-offset: 1px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
+  .err { color: var(--bad); }
+  .loading { color: var(--muted); text-align: center; padding: 30px; }
+  @media (max-width: 560px) { .bar-row { grid-template-columns: 22px 1fr 70px; } .bar-row .track { grid-column: 2 / 4; grid-row: 2; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>VALHALLA</h1>
+    <div class="tag">Test dei matchup</div>
+    <p class="lead" id="sintesi">Caricamento dei risultati…</p>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v" id="k-partite">–</div><div class="l">partite giocate</div></div>
+    <div class="kpi"><div class="v" id="k-match">–</div><div class="l">match registrati</div></div>
+    <div class="kpi"><div class="v" id="k-mu">–</div><div class="l">matchup provati su <span id="k-mu-tot">66</span></div></div>
+    <div class="kpi"><div class="v" id="k-combo">–</div><div class="l">combinazioni mazzo+giocatore su <span id="k-combo-tot">396</span></div></div>
+  </div>
+
+  <section>
+    <h2>Classifica dei mazzi</h2>
+    <p class="sub">Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto.</p>
+    <div id="classifica" class="loading">…</div>
+  </section>
+
+  <section>
+    <h2>Mazzo contro mazzo</h2>
+    <p class="sub">Ogni casella: quanto vince il mazzo della riga contro quello della colonna, e sotto il risultato (vinte–perse).</p>
+    <div class="scroll" id="matrice"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:rgba(63,181,109,.75)"></span>la riga vince</span>
+      <span><span class="sw" style="background:rgba(224,87,79,.75)"></span>la riga perde</span>
+      <span><span class="sw" style="background:var(--panel2)"></span>mai giocato</span>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Tester</h2>
+      <p class="sub">Partite giocate e vinte da ciascuno, mirror compresi.</p>
+      <div id="tester"></div>
+    </section>
+    <section>
+      <h2>Chi ha giocato cosa</h2>
+      <p class="sub">Vinte–perse di ogni tester con ogni mazzo.</p>
+      <div class="scroll" id="tester-mazzi"></div>
+    </section>
+  </div>
+
+  <section style="margin-top:18px">
+    <h2>Ultimi match</h2>
+    <p class="sub">I 20 match più recenti.</p>
+    <div class="scroll" id="ultimi"></div>
+  </section>
+
+  <footer>Dati dal foglio "Valhalla – Test matchup", aggiornati ogni volta che apri la pagina · <span id="agg"></span></footer>
+</div>
+
+<script>
+const SHEET = "1DnR1ElGDyMdPvU7h4JnhxV_8b7RhPrBHXRakjdatPfA";
+const csvUrl = (sheet) => `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&t=${Date.now()}`;
+const TESTER = ["Dome", "Marco", "Fabri"];
+
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') q = false;
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const [head, ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()])));
+}
+
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "style") e.style.cssText = v; else if (k === "class") e.className = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : String(k));
+  return e;
+};
+const coloreMazzo = (n) => `var(--${(String(n).split(" ")[0] || "").toLowerCase()}, #888)`;
+const pillMazzo = (n) => el("span", { class: "pill", style: `--c:${coloreMazzo(n)}` }, n);
+const pillTester = (n) => el("span", { class: "pill", style: `--c:var(--${n.toLowerCase()}, #888)` }, n);
+const pct = (v) => Math.round(v * 100) + "%";
+const heat = (p) => { const t = Math.abs(p - .5) * 2; return p >= .5 ? `rgba(63,181,109,${.18 + .6 * t})` : `rgba(224,87,79,${.18 + .6 * t})`; };
+const fmtData = (s) => { const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[3]}/${m[2]}/${m[1]}`; return s; };
+
+function render(registro, mazziRows) {
+  const mazzi = mazziRows.map((r) => r.Mazzo).filter(Boolean);
+  const M = registro
+    .map((r, i) => ({ i, data: r.Data, m1: r["Mazzo 1"], p1: r["Pilota 1"], m2: r["Mazzo 2"], p2: r["Pilota 2"], v1: +r["Vinte 1"] || 0, v2: +r["Vinte 2"] || 0, com: r.Commento, carte: r["Carte chiave"] }))
+    .filter((r) => r.m1 && r.m2 && r.v1 + r.v2 > 0);
+
+  // aggregati
+  const deck = new Map(mazzi.map((m) => [m, { m, v: 0, p: 0 }]));
+  const mu = new Map(), tester = new Map(), tm = new Map(), combo = new Set(), muSet = new Set();
+  const add = (map, k, init) => { if (!map.has(k)) map.set(k, init()); return map.get(k); };
+  for (const r of M) {
+    for (const [p, m, v, q] of [[r.p1, r.m1, r.v1, r.v2], [r.p2, r.m2, r.v2, r.v1]]) {
+      const t = add(tester, p, () => ({ p, v: 0, q: 0 })); t.v += v; t.q += q;
+      const x = add(tm, p + "|" + m, () => ({ v: 0, q: 0 })); x.v += v; x.q += q;
+    }
+    if (r.m1 === r.m2) continue;
+    combo.add([r.m1 + r.p1, r.m2 + r.p2].sort().join("|")); muSet.add([r.m1, r.m2].sort().join("|"));
+    for (const [a, b, va, vb] of [[r.m1, r.m2, r.v1, r.v2], [r.m2, r.m1, r.v2, r.v1]]) {
+      const d = add(deck, a, () => ({ m: a, v: 0, p: 0 })); d.v += va; d.p += vb;
+      const x = add(mu, a + "|" + b, () => ({ v: 0, p: 0 })); x.v += va; x.p += vb;
+    }
+  }
+  const partite = M.reduce((s, r) => s + r.v1 + r.v2, 0);
+  const nM = mazzi.length;
+  document.getElementById("k-partite").textContent = partite;
+  document.getElementById("k-match").textContent = M.length;
+  document.getElementById("k-mu").textContent = muSet.size;
+  document.getElementById("k-mu-tot").textContent = nM * (nM - 1) / 2;
+  document.getElementById("k-combo").textContent = combo.size;
+  document.getElementById("k-combo-tot").textContent = nM * (nM - 1) / 2 * 6;
+
+  // classifica
+  const cl = [...deck.values()].map((d) => ({ ...d, n: d.v + d.p, r: d.v + d.p ? d.v / (d.v + d.p) : null }));
+  const gioc = cl.filter((d) => d.n).sort((a, b) => b.r - a.r || b.n - a.n);
+  const mai = cl.filter((d) => !d.n).map((d) => d.m);
+  const box = document.getElementById("classifica"); box.className = ""; box.replaceChildren();
+  let rank = 0, prev = null;
+  gioc.forEach((d, i) => {
+    if (d.r !== prev) { rank = i + 1; prev = d.r; }
+    const fill = el("div", { class: "fill", style: `width:${Math.max(2, d.r * 100)}%;background:linear-gradient(90deg, color-mix(in srgb, ${coloreMazzo(d.m)} 55%, transparent), ${coloreMazzo(d.m)})` });
+    box.append(el("div", { class: "bar-row" },
+      el("div", { class: "pos" + (rank <= 3 ? " top" : "") }, rank),
+      el("div", {}, pillMazzo(d.m)),
+      el("div", { class: "track" }, fill, el("div", { class: "mid" })),
+      el("div", { class: "rec" }, el("b", {}, pct(d.r)), " ", `${d.v}–${d.p}`)));
+  });
+  if (!gioc.length) box.append(el("p", { class: "sub" }, "Ancora nessun match registrato."));
+  if (mai.length) box.append(el("div", { class: "mai" }, "Mai giocati: ", mai.join(", ")));
+
+  // sintesi
+  const s = document.getElementById("sintesi");
+  if (gioc.length) {
+    const top = gioc[0], bot = gioc[gioc.length - 1];
+    s.textContent = `Dopo ${partite} partite in ${M.length} match, in testa c'è ${top.m} (${pct(top.r)}, ${top.v}–${top.p})` +
+      (gioc.length > 1 ? `, in fondo ${bot.m} (${pct(bot.r)}, ${bot.v}–${bot.p})` : "") +
+      (mai.length ? `. ${mai.length} mazzi non sono ancora stati giocati.` : ".");
+  } else s.textContent = "Ancora nessun match registrato.";
+
+  // matrice
+  const t = el("table", { class: "hm" });
+  const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(m)} 80%, white)` }, m))));
+  const tbody = el("tbody");
+  for (const a of mazzi) {
+    const tr = el("tr", {}, el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(a)} 80%, white)` }, a));
+    for (const b of mazzi) {
+      if (a === b) { tr.append(el("td", { class: "self" })); continue; }
+      const x = mu.get(a + "|" + b);
+      if (!x) { tr.append(el("td", { class: "empty" }, "·")); continue; }
+      const p = x.v / (x.v + x.p);
+      tr.append(el("td", { style: `background:${heat(p)}`, title: `${a} contro ${b}: ${x.v}–${x.p}` }, el("div", {}, pct(p)), el("div", { class: "r" }, `${x.v}–${x.p}`)));
+    }
+    tbody.append(tr);
+  }
+  t.append(thead, tbody);
+  document.getElementById("matrice").replaceChildren(t);
+
+  // tester
+  const tt = el("table", { class: "list" }, el("thead", {}, el("tr", {}, ["Tester", "Partite", "Vinte–perse", "%"].map((h) => el("th", {}, h)))));
+  const tb = el("tbody");
+  [...tester.values()].sort((a, b) => b.v / (b.v + b.q) - a.v / (a.v + a.q)).forEach((x) => {
+    const p = x.v / (x.v + x.q);
+    tb.append(el("tr", {}, el("td", {}, pillTester(x.p)), el("td", { class: "n" }, x.v + x.q), el("td", { class: "n" }, `${x.v}–${x.q}`), el("td", { class: "n", style: `background:${heat(p)}` }, pct(p))));
+  });
+  tt.append(tb);
+  document.getElementById("tester").replaceChildren(tester.size ? tt : el("p", { class: "sub" }, "Nessun match."));
+
+  // tester x mazzo
+  const tx = el("table", { class: "list" }, el("thead", {}, el("tr", {}, el("th", {}, "Mazzo"), TESTER.map((n) => el("th", { style: "text-align:center" }, pillTester(n))))));
+  const txb = el("tbody");
+  for (const m of mazzi) {
+    txb.append(el("tr", {}, el("td", {}, pillMazzo(m)), TESTER.map((n) => {
+      const x = tm.get(n + "|" + m);
+      return x ? el("td", { class: "n", style: `background:${heat(x.v / (x.v + x.q))}` }, `${x.v}–${x.q}`) : el("td", { class: "n", style: "color:#445" }, "·");
+    })));
+  }
+  tx.append(txb);
+  document.getElementById("tester-mazzi").replaceChildren(tx);
+
+  // ultimi
+  const ul = el("table", { class: "list" }, el("thead", {}, el("tr", {}, ["Data", "Match"].map((h) => el("th", {}, h)))));
+  const ulb = el("tbody");
+  M.slice().reverse().slice(0, 20).forEach((r) => {
+    const a = pillMazzo(r.m1), b = pillMazzo(r.m2);
+    if (r.v1 > r.v2) a.classList.add("win"); if (r.v2 > r.v1) b.classList.add("win");
+    const cell = el("td", {}, el("div", { class: "match" }, a, pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), b, pillTester(r.p2)));
+    const note = [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ");
+    if (note) cell.append(el("div", { class: "com" }, note));
+    ulb.append(el("tr", {}, el("td", { class: "n" }, fmtData(r.data)), cell));
+  });
+  ul.append(ulb);
+  document.getElementById("ultimi").replaceChildren(M.length ? ul : el("p", { class: "sub" }, "Nessun match."));
+
+  document.getElementById("agg").textContent = "letti alle " + new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+}
+
+async function carica() {
+  try {
+    const [reg, maz] = await Promise.all(["Registro", "Mazzi"].map((s) => fetch(csvUrl(s)).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })));
+    render(parseCSV(reg), parseCSV(maz));
+  } catch (e) {
+    document.getElementById("sintesi").innerHTML = '<span class="err">Non riesco a leggere i dati dal foglio. Riprova tra poco.</span>';
+    console.error(e);
+  }
+}
+window.VALHALLA_RENDER = render;
+if (!window.VALHALLA_TEST) carica();
+</script>
+</body>
+</html>
