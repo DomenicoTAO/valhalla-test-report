@@ -118,6 +118,9 @@
            border-radius: 10px; z-index: 80; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
   .toast.on { opacity: 1; }
   .mbar { display: none; }
+  .tratti { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+  .tratti button { padding: 4px 9px; font-size: 13px; border-radius: 999px; }
+  .tratti button.on { background: color-mix(in srgb, var(--gold) 28%, transparent); border-color: var(--gold); color: white; }
   .ordina { display: inline-flex; align-items: center; gap: 6px; }
   .ordina select { padding: 5px 8px; }
   button.dir { padding: 5px 9px; }
@@ -168,6 +171,7 @@
       </div>
       <div class="filters">
         <select id="tipo"><option value="">Personaggi ed eventi</option><option value="PG">Solo personaggi</option><option value="EVENTO">Solo eventi</option></select>
+        <span class="tratti" id="tratti"></span>
         <span class="ordina"><span class="sub">Ordina per</span> <select id="ord-carte"></select><button id="dir-carte" class="dir" title="Inverti l'ordine">↓</button></span>
       </div>
       <div class="grid" id="griglia"><div class="empty">Caricamento delle carte…</div></div>
@@ -213,6 +217,12 @@ const TESTER = ["Dome", "Marco", "Fabri"];
 // Schede delle sezioni del foglio VALHALLA (gid -> tipo): da qui Forza, Vita e tipo di carta
 const SEZIONI = { 1749850465: "PG", 673440480: "PG", 991143486: "PG", 1424936996: "PG", 0: "PG", 768865367: "PG", 1685256901: "PG",
   1528689856: "EVENTO", 736766093: "EVENTO", 187649607: "EVENTO", 216050731: "EVENTO", 841156663: "EVENTO", 107537754: "EVENTO" };
+// Tratti: file dell'icona nelle colonne "keyword" delle schede delle sezioni -> chiave
+const TRATTI = {
+  VELOCE: { icona: "🐎", nome: "Veloce" }, LENTO: { icona: "🐌", nome: "Lento" }, PRESCELTO: { icona: "🪖", nome: "Prescelto" },
+  SECCO: { icona: "🥀", nome: "Secco" }, IMMORTALE: { icona: "♾️", nome: "Immortale" }, SEMPLICE: { icona: "♟", nome: "Personaggio semplice" },
+};
+const trattoDaFile = (f) => { const k = String(f).split("/").pop().replace(/\.(png|webp|svg|jpe?g)$/i, "").toUpperCase(); return TRATTI[k] ? k : null; };
 const sezioneCSV = (gid) => CARTE_CSV.replace(/gid=\d+/, "gid=" + gid);
 // Ordinamenti (campo: [etichetta, funzione di confronto in ordine "normale"])
 const ORDINI = {
@@ -267,7 +277,7 @@ let CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), AR
 let mazzo = new Map();      // id -> copie
 let aperta = null;          // nome della lista caricata dal server (null = nuovo mazzo)
 let modificato = false;
-const filtro = { colori: new Set(), regno: "", testo: "", alt: false, solo: false, tipo: "" };
+const filtro = { colori: new Set(), regno: "", testo: "", alt: false, solo: false, tipo: "", tratti: new Set() };
 
 // ===== Utility =====
 const $ = (id) => document.getElementById(id);
@@ -305,11 +315,13 @@ function preparaCarte(righe, sezioni = []) {
   for (const { tipo, righe: rr } of sezioni) for (const r of rr) {
     const id = (r.codice || "").trim(); if (!id || stat.has(id)) continue;
     const num = (x) => (x === "" || x == null || isNaN(+x)) ? null : +x;
-    stat.set(id, { tipo, forza: tipo === "PG" ? num(r["valore forza"]) : null, vita: tipo === "PG" ? num(r.hp) : null });
+    const tratti = ["keyword", "keyword 1", "keyword 2"].map((k) => trattoDaFile(r[k] || "")).filter(Boolean);
+    stat.set(id, { tipo, forza: tipo === "PG" ? num(r["valore forza"]) : null, vita: tipo === "PG" ? num(r.hp) : null, tratti });
   }
   CARTE = righe.filter((r) => r.id && r.png && r.token !== "TRUE").map((r, i) => ({
     i, id: r.id, nome: r.nome, jpg: r.jpg, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(), regno: (r.regno || "").toUpperCase(),
     semplice: r.semplice === "TRUE", alt: /^A/i.test(r.id),
+    tratti: new Set([...((stat.get(r.id) || {}).tratti || []), ...(r.semplice === "TRUE" ? ["SEMPLICE"] : [])]),
     tipo: (stat.get(r.id) || {}).tipo || "", forza: (stat.get(r.id) || {}).forza ?? null, vita: (stat.get(r.id) || {}).vita ?? null,
   }));
   PER_ID = new Map(CARTE.map((c) => [c.id, c]));
@@ -336,6 +348,12 @@ const voci = () => [...mazzo].filter(([, n]) => n > 0).map(([id, n]) => ({ carta
   .sort((a, b) => COLORI.indexOf(a.carta.colore) - COLORI.indexOf(b.carta.colore) || a.carta.i - b.carta.i);
 
 // ===== Disegno =====
+function disegnaTratti() {
+  $("tratti").replaceChildren(...Object.entries(TRATTI).map(([k, t]) => el("button", {
+    class: filtro.tratti.has(k) ? "on" : "", title: t.nome,
+    onclick: () => { filtro.tratti.has(k) ? filtro.tratti.delete(k) : filtro.tratti.add(k); disegnaTratti(); disegnaGriglia(); },
+  }, t.icona, " ", t.nome === "Personaggio semplice" ? "Semplice" : t.nome)));
+}
 function disegnaFiltri() {
   const col = coloreAttuale();
   $("filtri").replaceChildren(...COLORI.filter((c) => !col || c === col || c === "INCOLORE").map((c) => el("button", {
@@ -349,7 +367,7 @@ function disegnaGriglia() {
   // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
   const lista = CARTE.filter((c) => (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
     (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)) &&
-    (!filtro.tipo || c.tipo === filtro.tipo));
+    (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.tratti.size || [...filtro.tratti].some((t) => c.tratti.has(t))));
   ordinaCarte(lista, ord.carte);
   const g = $("griglia");
   g.classList.toggle("conmazzo", mazzo.size > 0);
@@ -370,7 +388,8 @@ function disegnaGriglia() {
         el("button", { title: "Aggiungi una copia", ...(off ? { disabled: "" } : {}), onclick: () => aggiungi(c) }, "+"),
         el("button", { class: "z", title: "Ingrandisci", onclick: () => ingrandisci(c) }, "🔍")),
       el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id, c.alt ? el("span", { class: "tagalt" }, "ALT") : null, c.semplice ? el("span", { class: "tagsem" }, "♟") : null)),
-      el("div", { class: "cap" }, el("span", {}, c.tipo === "EVENTO" ? "Evento" : c.forza != null ? `Forza ${c.forza} · Vita ${c.vita ?? "–"}` : "")));
+      el("div", { class: "cap" }, el("span", {}, c.tipo === "EVENTO" ? "Evento" : c.forza != null ? `Forza ${c.forza} · Vita ${c.vita ?? "–"}` : ""),
+        el("span", { title: [...c.tratti].map((t) => TRATTI[t].nome).join(", ") }, [...c.tratti].filter((t) => t !== "SEMPLICE").map((t) => TRATTI[t].icona).join(" "))));
   }));
 }
 function disegnaMazzo() {
@@ -603,7 +622,7 @@ function collega() {
   window.addEventListener("beforeunload", (e) => { if (modificato && voci().length) { e.preventDefault(); e.returnValue = ""; } });
   $("autore").replaceChildren(el("option", { value: "" }, "Autore…"), ...TESTER.map((t) => el("option", { value: t }, t)));
   try { const a = localStorage.getItem("vh-autore"); if (a) $("autore").value = a; } catch (e) {}
-  disegnaFiltri();
+  disegnaFiltri(); disegnaTratti();
 }
 function salvaOrd() { try { localStorage.setItem("vh-ordina", JSON.stringify(ord)); } catch (e) {} }
 function avvia(righeCarte, righeMazzi, liste, sezioni) {
