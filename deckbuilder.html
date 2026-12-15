@@ -285,7 +285,8 @@ const voci = () => [...mazzo].filter(([, n]) => n > 0).map(([id, n]) => ({ carta
 
 // ===== Disegno =====
 function disegnaFiltri() {
-  $("filtri").replaceChildren(...COLORI.map((c) => el("button", {
+  const col = coloreAttuale();
+  $("filtri").replaceChildren(...COLORI.filter((c) => !col || c === col || c === "INCOLORE").map((c) => el("button", {
     class: "chip" + (filtro.colori.has(c) ? " on" : ""), style: `--c:${varColore(c)}`,
     onclick: () => { filtro.colori.has(c) ? filtro.colori.delete(c) : filtro.colori.add(c); disegnaFiltri(); disegnaGriglia(); },
   }, c === "INCOLORE" ? "Senza colore" : cap(c))));
@@ -293,7 +294,8 @@ function disegnaFiltri() {
 function coloreAttuale() { const c = [...new Set(voci().map((v) => v.carta.colore).filter((x) => x !== "INCOLORE"))]; return c.length === 1 ? c[0] : null; }
 function disegnaGriglia() {
   const t = filtro.testo.toLowerCase(), col = coloreAttuale();
-  const lista = CARTE.filter((c) => (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
+  // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
+  const lista = CARTE.filter((c) => (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
     (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)));
   const g = $("griglia");
   if (!lista.length) { g.replaceChildren(el("div", { class: "empty" }, CARTE.length ? "Nessuna carta con questi filtri." : "Nessuna carta.")); return; }
@@ -336,7 +338,12 @@ function disegnaMazzo() {
   $("b-elimina").disabled = !aperta; $("b-duplica").disabled = !v.length; $("b-pdf").disabled = !v.length; $("b-svuota").disabled = !v.length;
   $("b-salva").textContent = aperta ? "💾 Salva modifiche" : "💾 Salva";
 }
-const ridisegna = () => { disegnaGriglia(); disegnaMazzo(); };
+let ultimoColore;
+const ridisegna = () => {
+  const col = coloreAttuale();
+  if (col !== ultimoColore) { ultimoColore = col; if (col) for (const c of [...filtro.colori]) if (c !== col && c !== "INCOLORE") filtro.colori.delete(c); disegnaFiltri(); }
+  disegnaGriglia(); disegnaMazzo();
+};
 
 // ===== Azioni sul mazzo =====
 function aggiungi(c) {
