@@ -229,7 +229,7 @@ const TRATTI = {
   PRESCELTO: { img: "icone/prescelto.png", nome: "Prescelto" }, PROTETTO: { img: "icone/protetto.png", nome: "Protetto" },
   SECCO: { img: "icone/secco.png", nome: "Secco" }, IMMORTALE: { img: "icone/immortale.png", nome: "Immortale" },
   SEMPLICE: { img: "icone/semplice.png", nome: "Personaggio semplice" },
-  SPADE: { img: "icone/spade.png", nome: "Spade (personaggio non semplice)" },
+  SPADE: { img: "icone/spade.png", nome: "Spade" },
 };
 const ALIAS_TRATTI = { TABLETOPBADGES_36: "PROTETTO", TABLETOPBADGES_47: "SPADE" };
 const trattoDaFile = (f) => { let k = String(f).split("/").pop().replace(/\.(png|webp|svg|jpe?g)$/i, "").toUpperCase(); k = ALIAS_TRATTI[k] || k; return TRATTI[k] ? k : null; };
@@ -327,8 +327,9 @@ function preparaCarte(righe, sezioni = []) {
     const id = (r.codice || "").trim(); if (!id || stat.has(id)) continue;
     const num = (x) => (x === "" || x == null || isNaN(+x)) ? null : +x;
     const tratti = ["keyword", "keyword 1", "keyword 2"].map((k) => trattoDaFile(r[k] || "")).filter(Boolean);
-    // icona in alto a destra (colonna "spade"): vuota = spade, l'immagine predefinita di Dextrous
-    if (tipo === "PG") { const sp = (r.spade || "").trim(); const t = sp ? trattoDaFile(sp) : "SPADE"; if (t && t !== "SEMPLICE") tratti.push(t); }
+    // icona in alto a destra: si vede solo se "valhalla style" ha opacity:1; immagine dalla colonna "spade",
+    // se vuota Dextrous mostra le spade (TabletopBadges_47). I personaggi semplici hanno la pedina.
+    if (tipo === "PG" && /opacity:\s*1/.test(r["valhalla style"] || "")) { const sp = (r.spade || "").trim(); const t = sp ? trattoDaFile(sp) : "SPADE"; if (t) tratti.push(t); }
     stat.set(id, { tipo, forza: tipo === "PG" ? num(r["valore forza"]) : null, vita: tipo === "PG" ? num(r.hp) : null, tratti });
   }
   CARTE = righe.filter((r) => r.id && r.png && r.token !== "TRUE").map((r, i) => ({
