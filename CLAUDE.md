@@ -48,6 +48,15 @@ Tutto gira nel cloud: il PC di Dome non serve.
 - Accesso da Claude: GitHub è collegato all'account di Dome solo per questo repository. In una nuova sessione: `add_repo` (owner `DomenicoTAO`, repo `valhalla-test-report`, access `push`), poi `git clone --depth 1`.
 - Le impostazioni del repository (Pages, visibilità) non si possono cambiare da Claude (l'API è bloccata): le fa Dome.
 
+## 2b. Deckbuilder (`deckbuilder.html`)
+
+- Pagina separata, linkata da `index.html` sotto il titolo. Un solo file, nessuna build.
+- Carte: scheda KODULAR del foglio "VALHALLA", letta come CSV pubblicato (`CARTE_CSV`). Colonne `id | nome | jpg | colore | semplice | png | regno | token`; token esclusi; codice che inizia con A = alt art (nascosta di default). Immagini: `drive.google.com/thumbnail?sz=w…&id=<png>`.
+- Archetipi: scheda Mazzi del foglio dei test. Liste: `data.json` del repository pubblico `DomenicoTAO/supreme-fiesta`, letto dall'API GitHub (fallback raw).
+- Scrittura (salva, modifica, duplica, elimina, PDF): server Render del repository supreme-fiesta (`SERVER`), condiviso con l'app Kodular. Endpoint `/save-list`, `/update-list`, `/delete-list/{nome}`, `/generate-pdf`. Campi extra del web: `archetipo`, `autore`, `note`, `data`.
+- Regole del mazzo nell'oggetto `REGOLE` e in `controllaMazzo()` (Comprehensive Rules, sezione 3): 30 carte, un colore + senza colore, max 3 per nome, personaggi semplici max 3 per carta identica.
+- Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_AVVIA(righeCarte, righeMazzi, liste)`; il server si finge con `page.route`.
+
 ## 3. Bot Telegram e Zap
 
 - Bot **Royal Goslim (@royal_goslim_bot)** (connessione Zapier dedicata: id nel documento di progetto). Usare SEMPRE quella connessione: le altre (Ratatoxic = controllo carte, SpeculatoreBot = Cardmarket, predefinito) sono per altri lavori.

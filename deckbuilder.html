@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valhalla – Deckbuilder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1218; --panel: #171c25; --panel2: #1d2430; --line: #2a3342;
+    --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
+    --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0; --incolore: #a8b0bd;
+    --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #24304a 0%, var(--bg) 60%); color: var(--fg);
+         font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; }
+  .wrap { max-width: 1300px; margin: 0 auto; padding: 22px 16px 90px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-family: Cinzel, serif; font-weight: 800; letter-spacing: .06em; font-size: clamp(24px, 4vw, 36px); margin: 0;
+       background: linear-gradient(180deg, #f6e7b0, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { color: var(--muted); font-family: Cinzel, serif; letter-spacing: .05em; }
+  .nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; font-size: 18px; margin: 0; color: var(--gold); }
+  .sub { color: var(--muted); font-size: 13px; }
+  button, .btn { font: inherit; font-size: 14px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 9px;
+           padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover, .btn:hover { border-color: var(--gold); }
+  button.primary { background: linear-gradient(180deg, #e7c870, #b8923a); color: #1a1406; border-color: #b8923a; font-weight: 600; }
+  button.danger { color: #f0a29d; }
+  button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+  input, select, textarea { font: inherit; font-size: 14px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  .layout { display: grid; grid-template-columns: 1fr 380px; gap: 18px; align-items: start; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  /* filtri */
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .chip { --c: #888; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+          background: transparent; color: color-mix(in srgb, var(--c) 75%, white); }
+  .chip.on { background: color-mix(in srgb, var(--c) 30%, transparent); border-color: var(--c); color: white; }
+  .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .search { flex: 1 1 180px; min-width: 140px; }
+  label.tog { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  /* griglia carte */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .card { position: relative; border-radius: 10px; cursor: pointer; transition: transform .08s; user-select: none; -webkit-user-select: none; }
+  .card:active { transform: scale(.97); }
+  .card .img { aspect-ratio: 63 / 88; border-radius: 9px; overflow: hidden; background: var(--panel2); border: 1px solid var(--line); position: relative; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .ph { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 8px;
+              font-family: Cinzel, serif; font-size: 13px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 35%, #1d2430), #141922); }
+  .card .ph small { font-family: Inter; color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .card .cap { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; margin-top: 4px; color: var(--muted); }
+  .card .cap span { white-space: nowrap; }
+  .card .cap b { color: var(--fg); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .badge { position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; border-radius: 15px; background: var(--gold); color: #1a1406;
+                 font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); font-size: 15px; }
+  .card .minus { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 15px; padding: 0; justify-content: center; font-size: 18px;
+                 background: rgba(15,18,24,.85); }
+  .card .zoom { position: absolute; bottom: 6px; right: 6px; width: 30px; height: 30px; border-radius: 15px; padding: 0; justify-content: center; font-size: 14px; background: rgba(15,18,24,.8); opacity: .85; }
+  .card.off .img { filter: grayscale(.9) brightness(.45); }
+  .card.inmazzo .img { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .tagalt { font-size: 10px; color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; padding: 0 3px; margin-left: 4px; }
+  .tagsem { font-size: 10px; color: var(--fg); border: 1px solid var(--muted); border-radius: 4px; padding: 0 3px; margin-left: 4px; }
+  /* mazzo */
+  .deck { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .deck .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .deck input, .deck select, .deck textarea { width: 100%; }
+  .deck textarea { resize: vertical; min-height: 38px; margin-top: 8px; }
+  .count { font-family: Cinzel, serif; font-size: 28px; font-weight: 800; }
+  .count.ok { color: var(--ok); }
+  .deckhead { display: flex; align-items: baseline; gap: 10px; margin: 12px 0 6px; flex-wrap: wrap; }
+  .rules { list-style: none; padding: 0; margin: 4px 0 10px; font-size: 13px; }
+  .rules li { padding: 3px 0 3px 22px; position: relative; }
+  .rules li::before { position: absolute; left: 2px; }
+  .rules li.bad { color: #f0a29d; } .rules li.bad::before { content: "✕"; }
+  .rules li.good { color: #8fd8a8; } .rules li.good::before { content: "✓"; }
+  .dl { border-top: 1px solid var(--line); }
+  .dl .it { display: grid; grid-template-columns: 10px 1fr auto auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .dl .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .dl .nm small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+  .dl .q { font-family: Cinzel, serif; font-weight: 800; min-width: 22px; text-align: center; }
+  .dl button { padding: 2px 9px; }
+  .dl .grp { color: var(--muted); font-size: 12px; padding: 10px 0 2px; text-transform: uppercase; letter-spacing: .05em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .stato { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 18px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px 0; text-align: center; }
+  /* modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(5,8,14,.78); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; width: min(680px, 100%); max-height: 86vh; overflow: auto; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .modal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .modal-close { margin-left: auto; width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 18px; }
+  .zoomimg { max-width: min(420px, 90vw); max-height: 80vh; border-radius: 14px; display: block; }
+  .li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .li:hover .ln { color: var(--gold); }
+  .li .ln { font-weight: 600; }
+  .li .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap;
+          background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 75%, white); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: #2b2210; border: 1px solid var(--gold); color: #f6e7b0; padding: 9px 16px;
+           border-radius: 10px; z-index: 80; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.on { opacity: 1; }
+  .mbar { display: none; }
+  .err { color: var(--bad); }
+  .layout > *, .grid > * { min-width: 0; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .wrap { padding: 16px 10px 90px; }
+    section { padding: 12px; }
+    header { gap: 8px 12px; margin-bottom: 12px; }
+    .nav { margin-left: 0; width: 100%; }
+    .nav button, .nav .btn { padding: 6px 10px; font-size: 13px; }
+    .filters select { flex: 1 1 140px; }
+    .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .card .cap { font-size: 11px; }
+    .deck { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 82vh; border-radius: 16px 16px 0 0; z-index: 40;
+            transform: translateY(105%); transition: transform .2s; padding-bottom: 80px; box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
+    .deck.open { transform: none; }
+    .mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: #11151c; border-top: 1px solid var(--line);
+            padding: 10px 14px; align-items: center; gap: 10px; }
+    .mbar .count { font-size: 22px; }
+    .mbar button { margin-left: auto; }
+  }
+  @media (max-width: 420px) { .grid { grid-template-columns: repeat(3, 1fr); } .card .minus, .card .badge { width: 26px; min-width: 26px; height: 26px; font-size: 14px; } .card .zoom { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>VALHALLA</h1>
+    <span class="tag">Deckbuilder</span>
+    <div class="nav">
+      <button id="b-liste">📚 Liste salvate</button>
+      <button id="b-nuovo">＋ Nuovo mazzo</button>
+      <a class="btn" href="./">📊 Matchup</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section>
+      <div class="filters" id="filtri"></div>
+      <div class="filters">
+        <input class="search" id="cerca" type="search" placeholder="Cerca per nome o codice…">
+        <select id="regno"><option value="">Tutti i regni</option></select>
+        <label class="tog"><input type="checkbox" id="alt"> Mostra alt art</label>
+        <label class="tog"><input type="checkbox" id="solomazzo"> Solo carte nel mazzo</label>
+      </div>
+      <div class="grid" id="griglia"><div class="empty">Caricamento delle carte…</div></div>
+    </section>
+
+    <section class="deck" id="deck">
+      <h2>Il mazzo</h2>
+      <input id="nome" placeholder="Nome del mazzo" style="margin-top:10px">
+      <div class="row2">
+        <select id="archetipo"><option value="">Archetipo…</option></select>
+        <select id="autore"><option value="">Autore…</option></select>
+      </div>
+      <textarea id="note" rows="1" placeholder="Note (facoltative)"></textarea>
+      <div class="deckhead"><span class="count" id="conta">0/30</span><span class="sub" id="colore-mazzo"></span></div>
+      <ul class="rules" id="regole"></ul>
+      <div class="dl" id="lista"></div>
+      <div class="actions">
+        <button class="primary" id="b-salva">💾 Salva</button>
+        <button id="b-duplica">⧉ Duplica</button>
+        <button id="b-pdf">🖨️ PDF</button>
+        <button id="b-svuota">Svuota</button>
+        <button class="danger" id="b-elimina">🗑 Elimina</button>
+      </div>
+      <div class="stato" id="stato"></div>
+    </section>
+  </div>
+</div>
+
+<div class="mbar" id="mbar"><span class="count" id="mconta">0/30</span><span class="sub" id="mnome">Nuovo mazzo</span><button class="primary" id="b-apri">Mazzo ▲</button></div>
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== Configurazione =====
+const SERVER = "https://supreme-fiesta-tsz7.onrender.com";
+const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
+const TEST_SHEET = "1DnR1ElGDyMdPvU7h4JnhxV_8b7RhPrBHXRakjdatPfA";
+const MAZZI_CSV = `https://docs.google.com/spreadsheets/d/${TEST_SHEET}/gviz/tq?tqx=out:csv&sheet=Mazzi`;
+const LISTE_API = "https://api.github.com/repos/DomenicoTAO/supreme-fiesta/contents/data.json?ref=master";
+const LISTE_RAW = "https://raw.githubusercontent.com/DomenicoTAO/supreme-fiesta/master/data.json";
+const TESTER = ["Dome", "Marco", "Fabri"];
+const COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "VIOLA", "INCOLORE"];
+const PLURALE = { GIALLO: "gialle", VERDE: "verdi", BLU: "blu", MARRONE: "marroni", VIOLA: "viola" };
+const thumb = (id, w = 600) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
+
+// ===== Regole di costruzione (Comprehensive Rules, sezione 3) =====
+// Per cambiare le regole basta modificare questo blocco.
+const REGOLE = {
+  carte: 30,          // 3.1 esattamente 30 carte
+  copie: 3,           // 3.3 max 3 carte con lo stesso nome; 3.4 per i personaggi semplici: max 3 carte identiche
+  coloriMax: 1,       // 3.2 un solo colore, più le carte senza colore
+};
+function controllaMazzo(voci) { // voci: [{carta, n}]
+  const out = [];
+  const tot = voci.reduce((s, v) => s + v.n, 0);
+  out.push(tot === REGOLE.carte ? { ok: true, t: `${REGOLE.carte} carte` } : { ok: false, t: `${tot} carte su ${REGOLE.carte} (${tot < REGOLE.carte ? "ne mancano " + (REGOLE.carte - tot) : "ne avanzano " + (tot - REGOLE.carte)})` });
+  const colori = [...new Set(voci.map((v) => v.carta.colore).filter((c) => c !== "INCOLORE"))];
+  out.push(colori.length <= REGOLE.coloriMax ? { ok: true, t: "Un solo colore" + (colori.length ? ` (${cap(colori[0])})` : "") + " più carte senza colore" } : { ok: false, t: `Troppi colori: ${colori.map(cap).join(", ")}` });
+  const sforano = [];
+  for (const [k, n] of contaCopie(voci)) if (n > REGOLE.copie) sforano.push(`${k.nome} (${n})`);
+  out.push(sforano.length ? { ok: false, t: `Più di ${REGOLE.copie} copie: ${sforano.join(", ")}` } : { ok: true, t: `Massimo ${REGOLE.copie} copie per carta` });
+  return { valido: out.every((r) => r.ok), righe: out, tot, colore: colori.length === 1 ? colori[0] : colori.length ? null : "INCOLORE" };
+}
+// chiave del limite di copie: il nome, o la carta esatta per i personaggi semplici
+const chiaveCopie = (c) => c.semplice ? "S:" + c.id : "N:" + c.nome;
+function contaCopie(voci) {
+  const m = new Map();
+  for (const v of voci) { const k = chiaveCopie(v.carta); const x = m.get(k) || { nome: v.carta.nome + (v.carta.semplice ? " " + v.carta.id : ""), n: 0 }; x.n += v.n; m.set(k, x); }
+  return [...m.values()].map((x) => [x, x.n]);
+}
+
+// ===== Stato =====
+let CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), ARCHETIPI = [], LISTE = {};
+let mazzo = new Map();      // id -> copie
+let aperta = null;          // nome della lista caricata dal server (null = nuovo mazzo)
+let modificato = false;
+const filtro = { colori: new Set(), regno: "", testo: "", alt: false, solo: false };
+
+// ===== Utility =====
+const $ = (id) => document.getElementById(id);
+const cap = (s) => s ? s[0] + s.slice(1).toLowerCase() : "";
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "style") e.style.cssText = v; else if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+  return e;
+};
+const varColore = (c) => `var(--${String(c || "").toLowerCase()}, #888)`;
+const pill = (testo, colore) => el("span", { class: "pill", style: `--c:${varColore(colore)}` }, testo);
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; } else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const [head, ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()])));
+}
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+function stato(msg, err) { const s = $("stato"); s.textContent = msg || ""; s.className = "stato" + (err ? " err" : ""); }
+
+// ===== Dati =====
+function preparaCarte(righe) {
+  CARTE = righe.filter((r) => r.id && r.png && r.token !== "TRUE").map((r, i) => ({
+    i, id: r.id, nome: r.nome, jpg: r.jpg, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(), regno: (r.regno || "").toUpperCase(),
+    semplice: r.semplice === "TRUE", alt: /^A/i.test(r.id),
+  }));
+  PER_ID = new Map(CARTE.map((c) => [c.id, c]));
+  PER_IMG = new Map(CARTE.map((c) => [c.jpg, c]));
+  PER_PNG = new Map(CARTE.map((c) => [c.png, c]));
+  const regni = [...new Set(CARTE.map((c) => c.regno).filter(Boolean))];
+  $("regno").replaceChildren(el("option", { value: "" }, "Tutti i regni"), ...regni.map((r) => el("option", { value: r }, cap(r))));
+}
+function preparaArchetipi(righe) {
+  ARCHETIPI = righe.map((r) => r.Mazzo).filter(Boolean);
+  $("archetipo").replaceChildren(el("option", { value: "" }, "Archetipo…"), ...ARCHETIPI.map((a) => el("option", { value: a }, a)));
+}
+// lista salvata -> mazzo (id -> copie)
+function daLista(l) {
+  const m = new Map(), persi = [];
+  (l.imgs || []).forEach((img, i) => {
+    let c = PER_IMG.get(img);
+    if (!c) { const id = String((l.urls || [])[i] || "").match(/id=([\w-]+)/); c = id && PER_PNG.get(id[1]); }
+    if (c) m.set(c.id, (m.get(c.id) || 0) + 1); else persi.push(img);
+  });
+  return { m, persi };
+}
+const voci = () => [...mazzo].filter(([, n]) => n > 0).map(([id, n]) => ({ carta: PER_ID.get(id), n })).filter((v) => v.carta)
+  .sort((a, b) => COLORI.indexOf(a.carta.colore) - COLORI.indexOf(b.carta.colore) || a.carta.i - b.carta.i);
+
+// ===== Disegno =====
+function disegnaFiltri() {
+  $("filtri").replaceChildren(...COLORI.map((c) => el("button", {
+    class: "chip" + (filtro.colori.has(c) ? " on" : ""), style: `--c:${varColore(c)}`,
+    onclick: () => { filtro.colori.has(c) ? filtro.colori.delete(c) : filtro.colori.add(c); disegnaFiltri(); disegnaGriglia(); },
+  }, c === "INCOLORE" ? "Senza colore" : cap(c))));
+}
+function coloreAttuale() { const c = [...new Set(voci().map((v) => v.carta.colore).filter((x) => x !== "INCOLORE"))]; return c.length === 1 ? c[0] : null; }
+function disegnaGriglia() {
+  const t = filtro.testo.toLowerCase(), col = coloreAttuale();
+  const lista = CARTE.filter((c) => (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
+    (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)));
+  const g = $("griglia");
+  if (!lista.length) { g.replaceChildren(el("div", { class: "empty" }, CARTE.length ? "Nessuna carta con questi filtri." : "Nessuna carta.")); return; }
+  g.replaceChildren(...lista.map((c) => {
+    const n = mazzo.get(c.id) || 0;
+    const off = col && c.colore !== "INCOLORE" && c.colore !== col;
+    const ph = el("div", { class: "ph", style: `--c:${varColore(c.colore)}` }, c.nome, el("small", {}, c.id));
+    const img = el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 300) });
+    img.addEventListener("load", () => ph.remove());
+    img.addEventListener("error", () => img.remove());
+    return el("div", { class: "card" + (off ? " off" : "") + (n ? " inmazzo" : ""), title: `${c.nome} (${c.id}) – tocca per aggiungere`, onclick: () => aggiungi(c) },
+      el("div", { class: "img" }, ph, img,
+        n ? el("span", { class: "badge" }, n) : null,
+        n ? el("button", { class: "minus", title: "Togli una copia", onclick: (e) => { e.stopPropagation(); togli(c); } }, "−") : null,
+        el("button", { class: "zoom", title: "Ingrandisci", onclick: (e) => { e.stopPropagation(); ingrandisci(c); } }, "🔍")),
+      el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id, c.alt ? el("span", { class: "tagalt" }, "ALT") : null, c.semplice ? el("span", { class: "tagsem" }, "♟") : null)));
+  }));
+}
+function disegnaMazzo() {
+  const v = voci(), r = controllaMazzo(v);
+  $("conta").textContent = `${r.tot}/${REGOLE.carte}`; $("conta").className = "count" + (r.valido ? " ok" : "");
+  $("mconta").textContent = `${r.tot}/${REGOLE.carte}`; $("mconta").className = "count" + (r.valido ? " ok" : "");
+  $("mnome").textContent = $("nome").value || "Nuovo mazzo";
+  $("colore-mazzo").replaceChildren(r.colore ? pill(r.colore === "INCOLORE" ? "Senza colore" : cap(r.colore), r.colore) : "");
+  $("regole").replaceChildren(...(r.tot ? r.righe : []).map((x) => el("li", { class: x.ok ? "good" : "bad" }, x.t)));
+  const box = $("lista");
+  if (!v.length) box.replaceChildren(el("div", { class: "empty" }, "Tocca una carta per aggiungerla al mazzo."));
+  else {
+    const righe = []; let grp = null;
+    for (const { carta: c, n } of v) {
+      if (c.colore !== grp) { grp = c.colore; righe.push(el("div", { class: "grp" }, grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
+      righe.push(el("div", { class: "it" },
+        el("span", { class: "dot", style: `--c:${varColore(c.colore)}` }),
+        el("span", { class: "nm" }, c.nome, el("small", {}, c.id, c.alt ? " · alt" : "", c.semplice ? " · ♟" : "")),
+        el("button", { title: "Togli", onclick: () => togli(c) }, "−"), el("span", { class: "q" }, n),
+        el("button", { title: "Aggiungi", onclick: () => aggiungi(c) }, "+")));
+    }
+    box.replaceChildren(...righe);
+  }
+  $("b-elimina").disabled = !aperta; $("b-duplica").disabled = !v.length; $("b-pdf").disabled = !v.length; $("b-svuota").disabled = !v.length;
+  $("b-salva").textContent = aperta ? "💾 Salva modifiche" : "💾 Salva";
+}
+const ridisegna = () => { disegnaGriglia(); disegnaMazzo(); };
+
+// ===== Azioni sul mazzo =====
+function aggiungi(c) {
+  const col = coloreAttuale();
+  if (col && c.colore !== "INCOLORE" && c.colore !== col) { toast(`Il mazzo è ${cap(col).toLowerCase()}: non puoi aggiungere carte ${PLURALE[c.colore] || c.colore.toLowerCase()}.`); return; }
+  const k = chiaveCopie(c);
+  const gia = voci().filter((v) => chiaveCopie(v.carta) === k).reduce((s, v) => s + v.n, 0);
+  if (gia >= REGOLE.copie) { toast(c.semplice ? `Hai già ${REGOLE.copie} copie di ${c.nome} ${c.id}.` : `Hai già ${REGOLE.copie} carte di nome ${c.nome}.`); return; }
+  mazzo.set(c.id, (mazzo.get(c.id) || 0) + 1); modificato = true; ridisegna();
+}
+function togli(c) { const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); modificato = true; ridisegna(); }
+function ingrandisci(c) {
+  apriModal(el("div", { style: "display:flex;flex-direction:column;align-items:center;gap:10px" },
+    el("img", { class: "zoomimg", src: thumb(c.png, 800), alt: c.nome }),
+    el("div", {}, pill(c.nome, c.colore), " ", el("span", { class: "sub" }, `${c.id} · ${cap(c.regno)}${c.semplice ? " · personaggio semplice" : ""}`)),
+    el("div", { style: "display:flex;gap:8px" }, el("button", { onclick: () => togli(c) }, "− Togli"), el("button", { class: "primary", onclick: () => aggiungi(c) }, "＋ Aggiungi"))), true);
+}
+function nuovo(chiedi = true) {
+  if (chiedi && modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return;
+  mazzo = new Map(); aperta = null; modificato = false;
+  $("nome").value = ""; $("archetipo").value = ""; $("note").value = ""; stato(""); history.replaceState(null, "", location.pathname); ridisegna();
+}
+function apriLista(nome) {
+  const l = LISTE[nome]; if (!l) { toast("Lista non trovata."); return; }
+  const { m, persi } = daLista(l);
+  mazzo = m; aperta = nome; modificato = false;
+  $("nome").value = nome;
+  $("archetipo").value = ARCHETIPI.includes(l.archetipo) ? l.archetipo : "";
+  $("autore").value = TESTER.includes(l.autore) ? l.autore : "";
+  $("note").value = l.note || "";
+  stato(persi.length ? `Attenzione: ${persi.length} carte della lista non sono più nel foglio delle carte.` : (l.data ? `Ultimo salvataggio dal sito: ${l.data.split("-").reverse().join("/")}` : ""), persi.length);
+  history.replaceState(null, "", "?lista=" + encodeURIComponent(nome));
+  chiudiModal(); ridisegna();
+}
+
+// ===== Server =====
+async function chiama(metodo, percorso, corpo, tipo = "json") {
+  let lento = setTimeout(() => stato("Il server si sta svegliando, può volerci fino a un minuto…"), 4000);
+  try {
+    const r = await fetch(SERVER + percorso, { method: metodo, headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo ? JSON.stringify(corpo) : undefined });
+    if (!r.ok) { let d = ""; try { d = (await r.json()).detail; } catch (e) {} throw new Error(d || "Errore " + r.status); }
+    return tipo === "blob" ? await r.blob() : await r.json();
+  } finally { clearTimeout(lento); }
+}
+function payload(nome) {
+  const v = voci(), r = controllaMazzo(v);
+  const carte = v.flatMap(({ carta, n }) => Array(n).fill(carta));
+  const colore = r.colore || (v[0] && v[0].carta.colore) || "INCOLORE";
+  return { name: nome, color: colore, vcm: colore, urls: carte.map((c) => thumb(c.png)), imgs: carte.map((c) => c.jpg),
+           archetipo: $("archetipo").value, autore: $("autore").value, note: $("note").value.trim() };
+}
+function controllaPrimaDiSalvare(nome) {
+  if (!nome) { toast("Dai un nome al mazzo."); $("nome").focus(); return false; }
+  if (!voci().length) { toast("Il mazzo è vuoto."); return false; }
+  const r = controllaMazzo(voci());
+  if (!r.valido && !confirm("Il mazzo non rispetta le regole:\n• " + r.righe.filter((x) => !x.ok).map((x) => x.t).join("\n• ") + "\n\nSalvarlo comunque?")) return false;
+  return true;
+}
+async function salva() {
+  const nome = $("nome").value.trim();
+  if (!controllaPrimaDiSalvare(nome)) return;
+  if (!aperta && LISTE[nome]) { toast("Esiste già una lista con questo nome."); return; }
+  if (aperta && nome !== aperta && LISTE[nome]) { toast("Esiste già una lista con questo nome."); return; }
+  const p = payload(nome);
+  stato("Salvataggio…");
+  try {
+    if (aperta) { await chiama("PUT", "/update-list", { ...p, original_name: aperta }); if (nome !== aperta) delete LISTE[aperta]; }
+    else await chiama("POST", "/save-list", p);
+    LISTE[nome] = { color: p.color, vcm: p.vcm, urls: p.urls, imgs: p.imgs, archetipo: p.archetipo || undefined, autore: p.autore || undefined, note: p.note || undefined, data: new Date().toISOString().slice(0, 10) };
+    aperta = nome; modificato = false; history.replaceState(null, "", "?lista=" + encodeURIComponent(nome));
+    stato("Salvato ✓"); toast("Mazzo salvato"); disegnaMazzo();
+  } catch (e) { stato("Non sono riuscito a salvare: " + e.message, true); }
+}
+async function duplica() {
+  const base = $("nome").value.trim() || "Mazzo";
+  let nome = base + " (copia)", i = 2; while (LISTE[nome]) nome = `${base} (copia ${i++})`;
+  nome = prompt("Nome della copia:", nome); if (!nome) return; nome = nome.trim();
+  if (LISTE[nome]) { toast("Esiste già una lista con questo nome."); return; }
+  if (!controllaPrimaDiSalvare(nome)) return;
+  const p = payload(nome);
+  stato("Salvataggio della copia…");
+  try {
+    await chiama("POST", "/save-list", p);
+    LISTE[nome] = { color: p.color, vcm: p.vcm, urls: p.urls, imgs: p.imgs, archetipo: p.archetipo || undefined, autore: p.autore || undefined, note: p.note || undefined, data: new Date().toISOString().slice(0, 10) };
+    $("nome").value = nome; aperta = nome; modificato = false; history.replaceState(null, "", "?lista=" + encodeURIComponent(nome));
+    stato(`Copia salvata come "${nome}": ora stai modificando la copia.`); disegnaMazzo();
+  } catch (e) { stato("Non sono riuscito a salvare la copia: " + e.message, true); }
+}
+async function elimina() {
+  if (!aperta || !confirm(`Eliminare la lista "${aperta}"? Vale anche per l'app.`)) return;
+  stato("Eliminazione…");
+  try { await chiama("DELETE", "/delete-list/" + encodeURIComponent(aperta)); delete LISTE[aperta]; toast("Lista eliminata"); nuovo(false); }
+  catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); }
+}
+async function pdf() {
+  const urls = payload("").urls; if (!urls.length) return;
+  stato("Preparo il PDF…");
+  try {
+    const b = await chiama("POST", "/generate-pdf", { image_urls: urls }, "blob");
+    const a = el("a", { href: URL.createObjectURL(b), download: ($("nome").value.trim() || "mazzo") + ".pdf" }); document.body.append(a); a.click(); a.remove();
+    stato("PDF pronto ✓");
+  } catch (e) { stato("Non sono riuscito a creare il PDF: " + e.message, true); }
+}
+
+// ===== Liste salvate =====
+function mostraListe() {
+  const nomi = Object.keys(LISTE);
+  const sel = { autore: "", testo: "" };
+  const box = el("div");
+  const disegna = () => {
+    const t = sel.testo.toLowerCase();
+    const filtrate = nomi.filter((n) => LISTE[n] && (!sel.autore || LISTE[n].autore === sel.autore) && (!t || n.toLowerCase().includes(t) || String(LISTE[n].archetipo || "").toLowerCase().includes(t)));
+    const gruppi = new Map();
+    for (const n of filtrate) { const g = LISTE[n].archetipo || "Senza archetipo"; if (!gruppi.has(g)) gruppi.set(g, []); gruppi.get(g).push(n); }
+    const ordine = [...gruppi.keys()].sort((a, b) => (a === "Senza archetipo") - (b === "Senza archetipo") || a.localeCompare(b));
+    box.replaceChildren(...(filtrate.length ? ordine.flatMap((g) => [
+      el("div", { class: "grp sub", style: "margin:12px 0 2px;text-transform:uppercase;letter-spacing:.05em;font-size:12px" }, g, ` (${gruppi.get(g).length})`),
+      ...gruppi.get(g).sort((a, b) => COLORI.indexOf(LISTE[a].color) - COLORI.indexOf(LISTE[b].color) || a.localeCompare(b)).map((n) => {
+        const l = LISTE[n];
+        return el("div", { class: "li", onclick: () => { if (modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return; apriLista(n); } },
+          pill(cap(l.color || ""), l.color), el("span", { class: "ln" }, n),
+          el("span", { class: "meta" }, [l.autore, l.data ? l.data.split("-").reverse().join("/") : ""].filter(Boolean).join(" · ")));
+      })]) : [el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.")]));
+  };
+  const autori = el("select", { onchange: (e) => { sel.autore = e.target.value; disegna(); } }, el("option", { value: "" }, "Tutti gli autori"), ...TESTER.map((x) => el("option", { value: x }, x)));
+  const cerca = el("input", { type: "search", placeholder: "Cerca lista o archetipo…", style: "flex:1", oninput: (e) => { sel.testo = e.target.value; disegna(); } });
+  disegna();
+  apriModal(el("div", {}, el("div", { class: "modal-head" }, el("h2", {}, "Liste salvate"), el("span", { class: "sub" }, `${nomi.length} liste`),
+    el("button", { class: "modal-close", onclick: chiudiModal }, "✕")),
+    el("div", { class: "filters" }, cerca, autori), box));
+}
+function apriModal(contenuto, chiudiSopra) {
+  const m = $("modal");
+  m.replaceChildren(chiudiSopra ? el("div", { class: "modal-head" }, el("button", { class: "modal-close", onclick: chiudiModal }, "✕")) : "", contenuto);
+  $("modal-bg").classList.add("open");
+}
+function chiudiModal() { $("modal-bg").classList.remove("open"); }
+
+// ===== Avvio =====
+function collega() {
+  $("cerca").addEventListener("input", (e) => { filtro.testo = e.target.value; disegnaGriglia(); });
+  $("regno").addEventListener("change", (e) => { filtro.regno = e.target.value; disegnaGriglia(); });
+  $("alt").addEventListener("change", (e) => { filtro.alt = e.target.checked; disegnaGriglia(); });
+  $("solomazzo").addEventListener("change", (e) => { filtro.solo = e.target.checked; disegnaGriglia(); });
+  $("nome").addEventListener("input", () => { modificato = true; $("mnome").textContent = $("nome").value || "Nuovo mazzo"; });
+  for (const id of ["archetipo", "autore", "note"]) $(id).addEventListener("input", () => { modificato = true; });
+  $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
+  $("b-salva").onclick = salva; $("b-duplica").onclick = duplica; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
+  $("b-svuota").onclick = () => { if (confirm("Togliere tutte le carte dal mazzo?")) { mazzo = new Map(); modificato = true; ridisegna(); } };
+  $("b-nuovo").onclick = () => nuovo(); $("b-liste").onclick = mostraListe;
+  $("b-apri").onclick = () => { const d = $("deck"); d.classList.toggle("open"); $("b-apri").textContent = d.classList.contains("open") ? "Carte ▼" : "Mazzo ▲"; };
+  $("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModal(); });
+  window.addEventListener("beforeunload", (e) => { if (modificato && voci().length) { e.preventDefault(); e.returnValue = ""; } });
+  $("autore").replaceChildren(el("option", { value: "" }, "Autore…"), ...TESTER.map((t) => el("option", { value: t }, t)));
+  try { const a = localStorage.getItem("vh-autore"); if (a) $("autore").value = a; } catch (e) {}
+  disegnaFiltri();
+}
+function avvia(righeCarte, righeMazzi, liste) {
+  preparaCarte(righeCarte); preparaArchetipi(righeMazzi); LISTE = liste || {};
+  const q = new URLSearchParams(location.search).get("lista");
+  if (q && LISTE[q]) apriLista(q); else ridisegna();
+}
+async function caricaListe() {
+  try { const r = await fetch(LISTE_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }); if (r.ok) return await r.json(); } catch (e) {}
+  const r = await fetch(LISTE_RAW + "?t=" + Date.now()); return r.ok ? r.json() : {};
+}
+async function carica() {
+  try {
+    const testo = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    const [carte, mazzi, liste] = await Promise.all([testo(CARTE_CSV), testo(MAZZI_CSV).catch(() => "Mazzo\n"), caricaListe().catch(() => ({}))]);
+    avvia(parseCSV(carte), parseCSV(mazzi), liste);
+  } catch (e) {
+    $("griglia").replaceChildren(el("div", { class: "empty err" }, "Non riesco a leggere le carte dal foglio. Riprova tra poco."));
+    console.error(e);
+  }
+}
+collega();
+window.VALHALLA_AVVIA = avvia;
+if (!window.VALHALLA_TEST) carica();
+</script>
+</body>
+</html>
