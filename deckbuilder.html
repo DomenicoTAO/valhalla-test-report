@@ -89,7 +89,9 @@
   .rules li.bad { color: #f0a29d; } .rules li.bad::before { content: "✕"; }
   .rules li.good { color: #8fd8a8; } .rules li.good::before { content: "✓"; }
   .dl { border-top: 1px solid var(--line); }
-  .dl .it { display: grid; grid-template-columns: 10px 1fr auto auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .dl .it { display: grid; grid-template-columns: 34px 1fr auto auto auto auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .dl .mini { width: 34px; aspect-ratio: 63 / 88; border-radius: 4px; overflow: hidden; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 30%, #1d2430); cursor: zoom-in; }
+  .dl .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .dl .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
   .dl .nm small { color: var(--muted); font-size: 11px; margin-left: 4px; }
   .dl .q { font-family: Cinzel, serif; font-weight: 800; min-width: 22px; text-align: center; }
@@ -387,10 +389,12 @@ function disegnaMazzo() {
     for (const { carta: c, n } of ordinate) {
       if (perGruppi && c.colore !== grp) { grp = c.colore; righe.push(el("div", { class: "grp" }, grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
       righe.push(el("div", { class: "it" },
-        el("span", { class: "dot", style: `--c:${varColore(c.colore)}` }),
+        el("span", { class: "mini", style: `--c:${varColore(c.colore)}`, title: "Ingrandisci", onclick: () => ingrandisci(c) },
+          el("img", { loading: "lazy", alt: "", src: thumb(c.png, 300), onerror: (e) => e.target.remove() })),
         el("span", { class: "nm" }, c.nome, el("small", {}, c.id, c.alt ? " · alt" : "", c.semplice ? " · ♟" : "", c.tipo === "EVENTO" ? " · evento" : c.forza != null ? ` · ${c.forza}/${c.vita ?? "–"}` : "")),
         el("button", { title: "Togli", onclick: () => togli(c) }, "−"), el("span", { class: "q" }, n),
-        el("button", { title: "Aggiungi", onclick: () => aggiungi(c) }, "+")));
+        el("button", { title: "Aggiungi", ...(blocco(c) ? { disabled: "" } : {}), onclick: () => aggiungi(c) }, "+"),
+        el("button", { title: "Ingrandisci", onclick: () => ingrandisci(c) }, "🔍")));
     }
     box.replaceChildren(...righe);
   }
