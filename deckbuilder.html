@@ -334,7 +334,7 @@ function preparaCarte(righe, sezioni = []) {
     const nascosto = (st) => /opacity:\s*0(?![.\d])/.test(st || ""), rosso = (st) => /hue-rotate\(\s*1[0-4]\d(\.\d+)?deg/.test(st || "");
     const cuore = (st) => tratti.push(rosso(st) ? "CUORE_ROSSO" : "CUORE_BLU");
     if (tipo === "EVENTO") { if (!nascosto(r["valhalla style"])) cuore(r["valhalla style"]); }
-    else if ("danni" in r && !("spade" in r)) { if (!(r.danni || "").trim() && !nascosto(r["danni style"])) cuore(r["danni style"]); }
+    else if ("regno 1" in r) { /* scheda NO SKILL */ if (!(r.danni || "").trim() && !nascosto(r["danni style"])) cuore(r["danni style"]); }
     for (const k of ["keyword", "keyword 1", "keyword 2"]) if (/ice_heart/i.test(r[k] || "")) cuore(r[k + " style"]);
     // icona in alto a destra: il file scritto nella colonna "spade" (TabletopBadges_47 = spade; la pedina dei semplici arriva da KODULAR)
     { const t = trattoDaFile((r.spade || "").trim()); if (t) tratti.push(t); }
