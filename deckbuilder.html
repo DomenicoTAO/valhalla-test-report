@@ -230,6 +230,7 @@ const TRATTI = {
   SECCO: { img: "icone/secco.png", nome: "Secco" }, IMMORTALE: { img: "icone/immortale.png", nome: "Immortale" },
   SEMPLICE: { img: "icone/semplice.png", nome: "Personaggio semplice" },
   SPADE: { img: "icone/spade.png", nome: "Spade" },
+  CUORE_ROSSO: { img: "icone/cuore_rosso.png", nome: "Cuore rosso" }, CUORE_BLU: { img: "icone/cuore_blu.png", nome: "Cuore blu" },
 };
 const ALIAS_TRATTI = { TABLETOPBADGES_36: "PROTETTO", TABLETOPBADGES_47: "SPADE" };
 const trattoDaFile = (f) => { let k = String(f).split("/").pop().replace(/\.(png|webp|svg|jpe?g)$/i, "").toUpperCase(); k = ALIAS_TRATTI[k] || k; return TRATTI[k] ? k : null; };
@@ -327,6 +328,14 @@ function preparaCarte(righe, sezioni = []) {
     const id = (r.codice || "").trim(); if (!id || stat.has(id)) continue;
     const num = (x) => (x === "" || x == null || isNaN(+x)) ? null : +x;
     const tratti = ["keyword", "keyword 1", "keyword 2"].map((k) => trattoDaFile(r[k] || "")).filter(Boolean);
+    // cuori: l'immagine è il cuore blu (ice_heart); con hue-rotate(~120deg) nello stile diventa rosso.
+    // eventi: elemento "valhalla", nascosto con opacity:0; NO SKILL: elemento "danni" vuoto e non nascosto;
+    // altri personaggi: ice_heart.svg in una colonna "keyword".
+    const nascosto = (st) => /opacity:\s*0(?![.\d])/.test(st || ""), rosso = (st) => /hue-rotate\(\s*1[0-4]\d(\.\d+)?deg/.test(st || "");
+    const cuore = (st) => tratti.push(rosso(st) ? "CUORE_ROSSO" : "CUORE_BLU");
+    if (tipo === "EVENTO") { if (!nascosto(r["valhalla style"])) cuore(r["valhalla style"]); }
+    else if ("danni" in r && !("spade" in r)) { if (!(r.danni || "").trim() && !nascosto(r["danni style"])) cuore(r["danni style"]); }
+    for (const k of ["keyword", "keyword 1", "keyword 2"]) if (/ice_heart/i.test(r[k] || "")) cuore(r[k + " style"]);
     // icona in alto a destra: il file scritto nella colonna "spade" (TabletopBadges_47 = spade; la pedina dei semplici arriva da KODULAR)
     { const t = trattoDaFile((r.spade || "").trim()); if (t) tratti.push(t); }
     stat.set(id, { tipo, forza: tipo === "PG" ? num(r["valore forza"]) : null, vita: tipo === "PG" ? num(r.hp) : null, tratti });
