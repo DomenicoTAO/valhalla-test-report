@@ -55,6 +55,7 @@ Tutto gira nel cloud: il PC di Dome non serve.
 - Carte: scheda KODULAR del foglio "VALHALLA", letta come CSV pubblicato (`CARTE_CSV`). Colonne `id | nome | jpg | colore | semplice | png | regno | token`; token esclusi; codice che inizia con A = alt art (nascosta di default). Immagini: `drive.google.com/thumbnail?sz=w…&id=<png>`.
 - Archetipi: scheda Mazzi del foglio dei test. Liste: `data.json` del repository pubblico `DomenicoTAO/supreme-fiesta`, letto dall'API GitHub (fallback raw).
 - Scrittura (salva, modifica, duplica, elimina, PDF): server Render del repository supreme-fiesta (`SERVER`), condiviso con l'app Kodular. Endpoint `/save-list`, `/update-list`, `/delete-list/{nome}`, `/generate-pdf`. Campi extra del web: `archetipo`, `autore`, `note`, `data`.
+- Forza, Vita e tipo (personaggio/evento): dalle schede delle sezioni del foglio VALHALLA (oggetto `SEZIONI`, gid → tipo; colonne `codice`, `valore forza`, `hp`), stesso CSV pubblicato con gid diverso. Ordinamenti in `ORDINI` (carte e mazzo) e in `mostraListe()` (liste); scelte ricordate in localStorage (`vh-ordina`). Con Forza/Vita gli eventi restano in fondo.
 - Regole del mazzo nell'oggetto `REGOLE` e in `controllaMazzo()` (Comprehensive Rules, sezione 3): 30 carte, un colore + senza colore, max 3 per nome, personaggi semplici max 3 per carta identica.
 - Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_AVVIA(righeCarte, righeMazzi, liste)`; il server si finge con `page.route`.
 

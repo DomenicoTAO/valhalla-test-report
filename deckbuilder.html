@@ -109,6 +109,10 @@
            border-radius: 10px; z-index: 80; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
   .toast.on { opacity: 1; }
   .mbar { display: none; }
+  .ordina { display: inline-flex; align-items: center; gap: 6px; }
+  .ordina select { padding: 5px 8px; }
+  button.dir { padding: 5px 9px; }
+  .stat { color: var(--gold); font-weight: 600; margin-left: 4px; }
   .err { color: var(--bad); }
   .layout > *, .grid > * { min-width: 0; }
   @media (max-width: 900px) {
@@ -153,6 +157,10 @@
         <label class="tog"><input type="checkbox" id="alt"> Mostra alt art</label>
         <label class="tog"><input type="checkbox" id="solomazzo"> Solo carte nel mazzo</label>
       </div>
+      <div class="filters">
+        <select id="tipo"><option value="">Personaggi ed eventi</option><option value="PG">Solo personaggi</option><option value="EVENTO">Solo eventi</option></select>
+        <span class="ordina"><span class="sub">Ordina per</span> <select id="ord-carte"></select><button id="dir-carte" class="dir" title="Inverti l'ordine">↓</button></span>
+      </div>
       <div class="grid" id="griglia"><div class="empty">Caricamento delle carte…</div></div>
     </section>
 
@@ -166,6 +174,7 @@
       <textarea id="note" rows="1" placeholder="Note (facoltative)"></textarea>
       <div class="deckhead"><span class="count" id="conta">0/30</span><span class="sub" id="colore-mazzo"></span></div>
       <ul class="rules" id="regole"></ul>
+      <div class="ordina" style="margin-bottom:6px"><span class="sub">Ordina per</span> <select id="ord-mazzo"></select><button id="dir-mazzo" class="dir" title="Inverti l'ordine">↓</button></div>
       <div class="dl" id="lista"></div>
       <div class="actions">
         <button class="primary" id="b-salva">💾 Salva</button>
@@ -192,6 +201,28 @@ const MAZZI_CSV = `https://docs.google.com/spreadsheets/d/${TEST_SHEET}/gviz/tq?
 const LISTE_API = "https://api.github.com/repos/DomenicoTAO/supreme-fiesta/contents/data.json?ref=master";
 const LISTE_RAW = "https://raw.githubusercontent.com/DomenicoTAO/supreme-fiesta/master/data.json";
 const TESTER = ["Dome", "Marco", "Fabri"];
+// Schede delle sezioni del foglio VALHALLA (gid -> tipo): da qui Forza, Vita e tipo di carta
+const SEZIONI = { 1749850465: "PG", 673440480: "PG", 991143486: "PG", 1424936996: "PG", 0: "PG", 768865367: "PG", 1685256901: "PG",
+  1528689856: "EVENTO", 736766093: "EVENTO", 187649607: "EVENTO", 216050731: "EVENTO", 841156663: "EVENTO", 107537754: "EVENTO" };
+const sezioneCSV = (gid) => CARTE_CSV.replace(/gid=\d+/, "gid=" + gid);
+// Ordinamenti (campo: [etichetta, funzione di confronto in ordine "normale"])
+const ORDINI = {
+  foglio: ["Codice (ordine del foglio)", () => 0],
+  nome: ["Nome", (a, b) => a.nome.localeCompare(b.nome)],
+  regno: ["Regno", (a, b) => a.regno.localeCompare(b.regno)],
+  copie: ["Copie nel mazzo", (a, b) => (mazzo.get(b.id) || 0) - (mazzo.get(a.id) || 0)],
+  forza: ["Forza", (a, b) => (b.forza ?? -1) - (a.forza ?? -1)],
+  vita: ["Vita", (a, b) => (b.vita ?? -1) - (a.vita ?? -1)],
+};
+const ord = { carte: { k: "foglio", inv: false }, mazzo: { k: "foglio", inv: false }, liste: { k: "archetipo", inv: false } };
+// Forza/Vita: gli eventi (senza statistiche) restano sempre in fondo, anche invertendo
+function ordinaCarte(arr, o) {
+  const f = ORDINI[o.k][1], stat = o.k === "forza" || o.k === "vita";
+  return arr.sort((a, b) => {
+    if (stat) { const na = a[o.k] == null, nb = b[o.k] == null; if (na !== nb) return na - nb; }
+    const r = f(a, b) || (o.k === "foglio" ? a.i - b.i : 0); return (o.inv ? -r : r) || a.i - b.i;
+  });
+}
 const COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "VIOLA", "INCOLORE"];
 const PLURALE = { GIALLO: "gialle", VERDE: "verdi", BLU: "blu", MARRONE: "marroni", VIOLA: "viola" };
 const thumb = (id, w = 600) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
@@ -227,7 +258,7 @@ let CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), AR
 let mazzo = new Map();      // id -> copie
 let aperta = null;          // nome della lista caricata dal server (null = nuovo mazzo)
 let modificato = false;
-const filtro = { colori: new Set(), regno: "", testo: "", alt: false, solo: false };
+const filtro = { colori: new Set(), regno: "", testo: "", alt: false, solo: false, tipo: "" };
 
 // ===== Utility =====
 const $ = (id) => document.getElementById(id);
@@ -260,10 +291,17 @@ function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add
 function stato(msg, err) { const s = $("stato"); s.textContent = msg || ""; s.className = "stato" + (err ? " err" : ""); }
 
 // ===== Dati =====
-function preparaCarte(righe) {
+function preparaCarte(righe, sezioni = []) {
+  const stat = new Map();
+  for (const { tipo, righe: rr } of sezioni) for (const r of rr) {
+    const id = (r.codice || "").trim(); if (!id || stat.has(id)) continue;
+    const num = (x) => (x === "" || x == null || isNaN(+x)) ? null : +x;
+    stat.set(id, { tipo, forza: tipo === "PG" ? num(r["valore forza"]) : null, vita: tipo === "PG" ? num(r.hp) : null });
+  }
   CARTE = righe.filter((r) => r.id && r.png && r.token !== "TRUE").map((r, i) => ({
     i, id: r.id, nome: r.nome, jpg: r.jpg, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(), regno: (r.regno || "").toUpperCase(),
     semplice: r.semplice === "TRUE", alt: /^A/i.test(r.id),
+    tipo: (stat.get(r.id) || {}).tipo || "", forza: (stat.get(r.id) || {}).forza ?? null, vita: (stat.get(r.id) || {}).vita ?? null,
   }));
   PER_ID = new Map(CARTE.map((c) => [c.id, c]));
   PER_IMG = new Map(CARTE.map((c) => [c.jpg, c]));
@@ -301,7 +339,9 @@ function disegnaGriglia() {
   const t = filtro.testo.toLowerCase(), col = coloreAttuale();
   // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
   const lista = CARTE.filter((c) => (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
-    (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)));
+    (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)) &&
+    (!filtro.tipo || c.tipo === filtro.tipo));
+  ordinaCarte(lista, ord.carte);
   const g = $("griglia");
   if (!lista.length) { g.replaceChildren(el("div", { class: "empty" }, CARTE.length ? "Nessuna carta con questi filtri." : "Nessuna carta.")); return; }
   g.replaceChildren(...lista.map((c) => {
@@ -319,7 +359,8 @@ function disegnaGriglia() {
         el("span", { class: "n" + (n ? " on" : "") }, n),
         el("button", { title: "Aggiungi una copia", onclick: () => aggiungi(c) }, "+"),
         el("button", { class: "z", title: "Ingrandisci", onclick: () => ingrandisci(c) }, "🔍")),
-      el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id, c.alt ? el("span", { class: "tagalt" }, "ALT") : null, c.semplice ? el("span", { class: "tagsem" }, "♟") : null)));
+      el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id, c.alt ? el("span", { class: "tagalt" }, "ALT") : null, c.semplice ? el("span", { class: "tagsem" }, "♟") : null)),
+      el("div", { class: "cap" }, el("span", {}, c.tipo === "EVENTO" ? "Evento" : c.forza != null ? `Forza ${c.forza} · Vita ${c.vita ?? "–"}` : "")));
   }));
 }
 function disegnaMazzo() {
@@ -333,11 +374,13 @@ function disegnaMazzo() {
   if (!v.length) box.replaceChildren(el("div", { class: "empty" }, "Tocca una carta per aggiungerla al mazzo."));
   else {
     const righe = []; let grp = null;
-    for (const { carta: c, n } of v) {
-      if (c.colore !== grp) { grp = c.colore; righe.push(el("div", { class: "grp" }, grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
+    const perGruppi = ord.mazzo.k === "foglio";
+    const ordinate = perGruppi ? (ord.mazzo.inv ? [...v].reverse() : v) : ordinaCarte(v.map((x) => x.carta), ord.mazzo).map((c) => ({ carta: c, n: mazzo.get(c.id) }));
+    for (const { carta: c, n } of ordinate) {
+      if (perGruppi && c.colore !== grp) { grp = c.colore; righe.push(el("div", { class: "grp" }, grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
       righe.push(el("div", { class: "it" },
         el("span", { class: "dot", style: `--c:${varColore(c.colore)}` }),
-        el("span", { class: "nm" }, c.nome, el("small", {}, c.id, c.alt ? " · alt" : "", c.semplice ? " · ♟" : "")),
+        el("span", { class: "nm" }, c.nome, el("small", {}, c.id, c.alt ? " · alt" : "", c.semplice ? " · ♟" : "", c.tipo === "EVENTO" ? " · evento" : c.forza != null ? ` · ${c.forza}/${c.vita ?? "–"}` : "")),
         el("button", { title: "Togli", onclick: () => togli(c) }, "−"), el("span", { class: "q" }, n),
         el("button", { title: "Aggiungi", onclick: () => aggiungi(c) }, "+")));
     }
@@ -460,28 +503,42 @@ async function pdf() {
 function mostraListe() {
   const nomi = Object.keys(LISTE);
   const sel = { autore: "", testo: "" };
+  const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore" };
+  const confronto = {
+    nome: (a, b) => a.localeCompare(b),
+    data: (a, b) => String(LISTE[b].data || "").localeCompare(String(LISTE[a].data || "")) || a.localeCompare(b),
+    autore: (a, b) => (!LISTE[a].autore) - (!LISTE[b].autore) || String(LISTE[a].autore || "").localeCompare(String(LISTE[b].autore || "")) || a.localeCompare(b),
+    colore: (a, b) => COLORI.indexOf(LISTE[a].color) - COLORI.indexOf(LISTE[b].color) || a.localeCompare(b),
+  };
+  const riga = (n) => { const l = LISTE[n];
+    return el("div", { class: "li", onclick: () => { if (modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return; apriLista(n); } },
+      pill(cap(l.color || ""), l.color), el("span", { class: "ln" }, n),
+      el("span", { class: "meta" }, [l.archetipo && ord.liste.k !== "archetipo" ? l.archetipo : "", l.autore, l.data ? l.data.split("-").reverse().join("/") : ""].filter(Boolean).join(" · "))); };
   const box = el("div");
   const disegna = () => {
     const t = sel.testo.toLowerCase();
     const filtrate = nomi.filter((n) => LISTE[n] && (!sel.autore || LISTE[n].autore === sel.autore) && (!t || n.toLowerCase().includes(t) || String(LISTE[n].archetipo || "").toLowerCase().includes(t)));
     const gruppi = new Map();
     for (const n of filtrate) { const g = LISTE[n].archetipo || "Senza archetipo"; if (!gruppi.has(g)) gruppi.set(g, []); gruppi.get(g).push(n); }
-    const ordine = [...gruppi.keys()].sort((a, b) => (a === "Senza archetipo") - (b === "Senza archetipo") || a.localeCompare(b));
+    const ordine = [...gruppi.keys()].sort((a, b) => (a === "Senza archetipo") - (b === "Senza archetipo") || (ord.liste.inv ? b.localeCompare(a) : a.localeCompare(b)));
+    if (ord.liste.k !== "archetipo") {
+      const piatte = filtrate.sort(confronto[ord.liste.k]); if (ord.liste.inv) piatte.reverse();
+      box.replaceChildren(...(piatte.length ? piatte.map(riga) : [el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.")]));
+      return;
+    }
     box.replaceChildren(...(filtrate.length ? ordine.flatMap((g) => [
       el("div", { class: "grp sub", style: "margin:12px 0 2px;text-transform:uppercase;letter-spacing:.05em;font-size:12px" }, g, ` (${gruppi.get(g).length})`),
-      ...gruppi.get(g).sort((a, b) => COLORI.indexOf(LISTE[a].color) - COLORI.indexOf(LISTE[b].color) || a.localeCompare(b)).map((n) => {
-        const l = LISTE[n];
-        return el("div", { class: "li", onclick: () => { if (modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return; apriLista(n); } },
-          pill(cap(l.color || ""), l.color), el("span", { class: "ln" }, n),
-          el("span", { class: "meta" }, [l.autore, l.data ? l.data.split("-").reverse().join("/") : ""].filter(Boolean).join(" · ")));
-      })]) : [el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.")]));
+      ...gruppi.get(g).sort(confronto.colore).map(riga)]) : [el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.")]));
   };
   const autori = el("select", { onchange: (e) => { sel.autore = e.target.value; disegna(); } }, el("option", { value: "" }, "Tutti gli autori"), ...TESTER.map((x) => el("option", { value: x }, x)));
   const cerca = el("input", { type: "search", placeholder: "Cerca lista o archetipo…", style: "flex:1", oninput: (e) => { sel.testo = e.target.value; disegna(); } });
+  const ordSel = el("select", { onchange: (e) => { ord.liste.k = e.target.value; salvaOrd(); disegna(); } }, ...Object.entries(ORD_LISTE).map(([k, t]) => el("option", { value: k }, t)));
+  ordSel.value = ord.liste.k;
+  const dir = el("button", { class: "dir", title: "Inverti l'ordine", onclick: () => { ord.liste.inv = !ord.liste.inv; dir.textContent = ord.liste.inv ? "↑" : "↓"; salvaOrd(); disegna(); } }, ord.liste.inv ? "↑" : "↓");
   disegna();
   apriModal(el("div", {}, el("div", { class: "modal-head" }, el("h2", {}, "Liste salvate"), el("span", { class: "sub" }, `${nomi.length} liste`),
     el("button", { class: "modal-close", onclick: chiudiModal }, "✕")),
-    el("div", { class: "filters" }, cerca, autori), box));
+    el("div", { class: "filters" }, cerca, autori, el("span", { class: "ordina" }, el("span", { class: "sub" }, "Ordina per"), ordSel, dir)), box));
 }
 function apriModal(contenuto, chiudiSopra) {
   const m = $("modal");
@@ -496,6 +553,15 @@ function collega() {
   $("regno").addEventListener("change", (e) => { filtro.regno = e.target.value; disegnaGriglia(); });
   $("alt").addEventListener("change", (e) => { filtro.alt = e.target.checked; disegnaGriglia(); });
   $("solomazzo").addEventListener("change", (e) => { filtro.solo = e.target.checked; disegnaGriglia(); });
+  $("tipo").addEventListener("change", (e) => { filtro.tipo = e.target.value; disegnaGriglia(); });
+  try { Object.assign(ord, JSON.parse(localStorage.getItem("vh-ordina") || "{}")); } catch (e) {}
+  for (const [k, sid, did, ridis] of [["carte", "ord-carte", "dir-carte", () => disegnaGriglia()], ["mazzo", "ord-mazzo", "dir-mazzo", () => disegnaMazzo()]]) {
+    $(sid).replaceChildren(...Object.entries(ORDINI).map(([v, [t]]) => el("option", { value: v }, t)));
+    if (!ORDINI[ord[k].k]) ord[k].k = "foglio";
+    $(sid).value = ord[k].k; $(did).textContent = ord[k].inv ? "↑" : "↓";
+    $(sid).addEventListener("change", (e) => { ord[k].k = e.target.value; salvaOrd(); ridis(); });
+    $(did).addEventListener("click", () => { ord[k].inv = !ord[k].inv; $(did).textContent = ord[k].inv ? "↑" : "↓"; salvaOrd(); ridis(); });
+  }
   $("nome").addEventListener("input", () => { modificato = true; $("mnome").textContent = $("nome").value || "Nuovo mazzo"; });
   for (const id of ["archetipo", "autore", "note"]) $(id).addEventListener("input", () => { modificato = true; });
   $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
@@ -510,8 +576,9 @@ function collega() {
   try { const a = localStorage.getItem("vh-autore"); if (a) $("autore").value = a; } catch (e) {}
   disegnaFiltri();
 }
-function avvia(righeCarte, righeMazzi, liste) {
-  preparaCarte(righeCarte); preparaArchetipi(righeMazzi); LISTE = liste || {};
+function salvaOrd() { try { localStorage.setItem("vh-ordina", JSON.stringify(ord)); } catch (e) {} }
+function avvia(righeCarte, righeMazzi, liste, sezioni) {
+  preparaCarte(righeCarte, sezioni); preparaArchetipi(righeMazzi); LISTE = liste || {};
   const par = new URLSearchParams(location.search), q = par.get("lista"), arch = par.get("archetipo");
   if (q && LISTE[q]) apriLista(q);
   else { if (arch && ARCHETIPI.includes(arch)) $("archetipo").value = arch; ridisegna(); }
@@ -523,8 +590,9 @@ async function caricaListe() {
 async function carica() {
   try {
     const testo = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
-    const [carte, mazzi, liste] = await Promise.all([testo(CARTE_CSV), testo(MAZZI_CSV).catch(() => "Mazzo\n"), caricaListe().catch(() => ({}))]);
-    avvia(parseCSV(carte), parseCSV(mazzi), liste);
+    const sezioni = Promise.all(Object.entries(SEZIONI).map(([gid, tipo]) => testo(sezioneCSV(gid)).then((t) => ({ tipo, righe: parseCSV(t) })).catch(() => ({ tipo, righe: [] }))));
+    const [carte, mazzi, liste, sez] = await Promise.all([testo(CARTE_CSV), testo(MAZZI_CSV).catch(() => "Mazzo\n"), caricaListe().catch(() => ({})), sezioni]);
+    avvia(parseCSV(carte), parseCSV(mazzi), liste, sez);
   } catch (e) {
     $("griglia").replaceChildren(el("div", { class: "empty err" }, "Non riesco a leggere le carte dal foglio. Riprova tra poco."));
     console.error(e);
