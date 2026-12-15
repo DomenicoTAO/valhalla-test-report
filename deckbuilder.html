@@ -250,6 +250,7 @@ const ord = { carte: { k: "foglio", inv: false }, mazzo: { k: "foglio", inv: fal
 function ordinaCarte(arr, o) {
   const f = ORDINI[o.k][1], stat = o.k === "forza" || o.k === "vita";
   return arr.sort((a, b) => {
+    if (a.token !== b.token) return a.token - b.token; // token sempre in fondo
     if (stat) { const na = a[o.k] == null, nb = b[o.k] == null; if (na !== nb) return na - nb; }
     const r = f(a, b) || (o.k === "foglio" ? a.i - b.i : 0); return (o.inv ? -r : r) || a.i - b.i;
   });
@@ -267,14 +268,15 @@ const REGOLE = {
 };
 function controllaMazzo(voci) { // voci: [{carta, n}]
   const out = [];
-  const tot = voci.reduce((s, v) => s + v.n, 0);
+  const tot = voci.filter((v) => !v.carta.token).reduce((s, v) => s + v.n, 0);
+  const token = voci.filter((v) => v.carta.token).reduce((s, v) => s + v.n, 0);
   out.push(tot === REGOLE.carte ? { ok: true, t: `${REGOLE.carte} carte` } : { ok: false, t: `${tot} carte su ${REGOLE.carte} (${tot < REGOLE.carte ? "ne mancano " + (REGOLE.carte - tot) : "ne avanzano " + (tot - REGOLE.carte)})` });
   const colori = [...new Set(voci.map((v) => v.carta.colore).filter((c) => c !== "INCOLORE"))];
   out.push(colori.length <= REGOLE.coloriMax ? { ok: true, t: "Un solo colore" + (colori.length ? ` (${cap(colori[0])})` : "") + " più carte senza colore" } : { ok: false, t: `Troppi colori: ${colori.map(cap).join(", ")}` });
   const sforano = [];
   for (const [k, n] of contaCopie(voci)) if (n > REGOLE.copie) sforano.push(`${k.nome} (${n})`);
   out.push(sforano.length ? { ok: false, t: `Più di ${REGOLE.copie} copie: ${sforano.join(", ")}` } : { ok: true, t: `Massimo ${REGOLE.copie} copie per carta` });
-  return { valido: out.every((r) => r.ok), righe: out, tot, colore: colori.length === 1 ? colori[0] : colori.length ? null : "INCOLORE" };
+  return { valido: out.every((r) => r.ok), righe: out, tot, token, colore: colori.length === 1 ? colori[0] : colori.length ? null : "INCOLORE" };
 }
 // chiave del limite di copie: il nome, o la carta esatta per i personaggi semplici
 const chiaveCopie = (c) => c.semplice ? "S:" + c.id : "N:" + c.nome;
@@ -340,7 +342,9 @@ function preparaCarte(righe, sezioni = []) {
     { const t = trattoDaFile((r.spade || "").trim()); if (t) tratti.push(t); }
     stat.set(id, { tipo, forza: tipo === "PG" ? num(r["valore forza"]) : null, vita: tipo === "PG" ? num(r.hp) : null, tratti });
   }
-  CARTE = righe.filter((r) => r.id && r.png && r.token !== "TRUE").map((r, i) => ({
+  // token = token TRUE e semplice TRUE (si aggiungono ma non contano nelle 30); token TRUE e semplice FALSE (Valhalla Calling Me) per ora esclusi
+  CARTE = righe.filter((r) => r.id && r.png && (r.token !== "TRUE" || r.semplice === "TRUE")).map((r, i) => ({
+    token: r.token === "TRUE",
     i, id: r.id, nome: r.nome, jpg: r.jpg, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(), regno: (r.regno || "").toUpperCase(),
     semplice: r.semplice === "TRUE", alt: /^A/i.test(r.id),
     tratti: new Set([...((stat.get(r.id) || {}).tratti || []).filter((t) => !(t === "SPADE" && r.semplice === "TRUE")), ...(r.semplice === "TRUE" ? ["SEMPLICE"] : [])]),
@@ -367,7 +371,7 @@ function daLista(l) {
   return { m, persi };
 }
 const voci = () => [...mazzo].filter(([, n]) => n > 0).map(([id, n]) => ({ carta: PER_ID.get(id), n })).filter((v) => v.carta)
-  .sort((a, b) => COLORI.indexOf(a.carta.colore) - COLORI.indexOf(b.carta.colore) || a.carta.i - b.carta.i);
+  .sort((a, b) => a.carta.token - b.carta.token || COLORI.indexOf(a.carta.colore) - COLORI.indexOf(b.carta.colore) || a.carta.i - b.carta.i);
 
 // ===== Disegno =====
 function disegnaTratti() {
@@ -410,14 +414,14 @@ function disegnaGriglia() {
         el("button", { title: "Aggiungi una copia", ...(off ? { disabled: "" } : {}), onclick: () => aggiungi(c) }, "+"),
         el("button", { class: "z", title: "Ingrandisci", onclick: () => ingrandisci(c) }, "🔍")),
       el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id, c.alt ? el("span", { class: "tagalt" }, "ALT") : null, c.semplice ? el("span", { class: "tagsem" }, "♟") : null)),
-      el("div", { class: "cap" }, el("span", {}, c.tipo === "EVENTO" ? "Evento" : c.forza != null ? `Forza ${c.forza} · Vita ${c.vita ?? "–"}` : ""),
+      el("div", { class: "cap" }, el("span", {}, c.token ? "Token" : c.tipo === "EVENTO" ? "Evento" : c.forza != null ? `Forza ${c.forza} · Vita ${c.vita ?? "–"}` : ""),
         el("span", { class: "icone" }, ...[...c.tratti].filter((t) => t !== "SEMPLICE").map((t) => iconaTratto(t)))));
   }));
 }
 function disegnaMazzo() {
   const v = voci(), r = controllaMazzo(v);
-  $("conta").textContent = `${r.tot}/${REGOLE.carte}`; $("conta").className = "count" + (r.valido ? " ok" : "");
-  $("mconta").textContent = `${r.tot}/${REGOLE.carte}`; $("mconta").className = "count" + (r.valido ? " ok" : "");
+  $("conta").textContent = `${r.tot}/${REGOLE.carte}` + (r.token ? ` + ${r.token} token` : ""); $("conta").className = "count" + (r.valido ? " ok" : "");
+  $("mconta").textContent = `${r.tot}/${REGOLE.carte}` + (r.token ? ` +${r.token}T` : ""); $("mconta").className = "count" + (r.valido ? " ok" : "");
   $("mnome").textContent = $("nome").value || "Nuovo mazzo";
   $("colore-mazzo").replaceChildren(r.colore ? pill(r.colore === "INCOLORE" ? "Senza colore" : cap(r.colore), r.colore) : "");
   $("regole").replaceChildren(...(r.tot ? r.righe : []).map((x) => el("li", { class: x.ok ? "good" : "bad" }, x.t)));
@@ -426,9 +430,10 @@ function disegnaMazzo() {
   else {
     const righe = []; let grp = null;
     const perGruppi = ord.mazzo.k === "foglio";
-    const ordinate = perGruppi ? (ord.mazzo.inv ? [...v].reverse() : v) : ordinaCarte(v.map((x) => x.carta), ord.mazzo).map((c) => ({ carta: c, n: mazzo.get(c.id) }));
+    const ordinate = perGruppi ? (ord.mazzo.inv ? [...v.filter((x) => !x.carta.token)].reverse().concat(v.filter((x) => x.carta.token)) : v) : ordinaCarte(v.map((x) => x.carta), ord.mazzo).map((c) => ({ carta: c, n: mazzo.get(c.id) }));
     for (const { carta: c, n } of ordinate) {
-      if (perGruppi && c.colore !== grp) { grp = c.colore; righe.push(el("div", { class: "grp" }, grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
+      const g = c.token ? "TOKEN" : c.colore;
+      if (perGruppi && g !== grp) { grp = g; righe.push(el("div", { class: "grp" }, grp === "TOKEN" ? "Token (non contano nelle 30)" : grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
       righe.push(el("div", { class: "it" },
         el("span", { class: "mini", style: `--c:${varColore(c.colore)}`, title: "Ingrandisci", onclick: () => ingrandisci(c) },
           el("img", { loading: "lazy", alt: "", src: thumb(c.png, 300), onerror: (e) => e.target.remove() })),
