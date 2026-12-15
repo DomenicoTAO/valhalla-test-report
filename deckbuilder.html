@@ -512,8 +512,9 @@ function collega() {
 }
 function avvia(righeCarte, righeMazzi, liste) {
   preparaCarte(righeCarte); preparaArchetipi(righeMazzi); LISTE = liste || {};
-  const q = new URLSearchParams(location.search).get("lista");
-  if (q && LISTE[q]) apriLista(q); else ridisegna();
+  const par = new URLSearchParams(location.search), q = par.get("lista"), arch = par.get("archetipo");
+  if (q && LISTE[q]) apriLista(q);
+  else { if (arch && ARCHETIPI.includes(arch)) $("archetipo").value = arch; ridisegna(); }
 }
 async function caricaListe() {
   try { const r = await fetch(LISTE_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }); if (r.ok) return await r.json(); } catch (e) {}

@@ -78,6 +78,18 @@
   .modal .item .d { color: var(--muted); font-size: 12px; margin-right: 4px; }
   .modal .item .com { font-size: 14px; color: var(--fg); font-style: normal; margin-top: 6px; }
   .modal .item .com.none { color: var(--muted); font-style: italic; }
+  .pill.arch { cursor: pointer; } .pill.arch:hover { border-color: var(--c); color: white; }
+  table.hm tbody th { cursor: pointer; } table.hm tbody th:hover { text-decoration: underline; }
+  .lista { border-top: 1px solid var(--line); padding: 10px 0; }
+  .lista .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .lista .nm { font-weight: 600; }
+  .lista .meta { color: var(--muted); font-size: 12px; }
+  .lista a, .btn { margin-left: auto; color: var(--gold); font-size: 13px; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; white-space: nowrap; }
+  .lista a:hover, .btn:hover { border-color: var(--gold); }
+  .carte { font-size: 13px; margin-top: 6px; line-height: 1.6; }
+  .carte .q { color: var(--gold); font-weight: 600; }
+  .carte .lab { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+  .nucleo { background: var(--panel2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
   table.hm td.click { cursor: pointer; transition: transform .1s; }
   table.hm td.click:hover { transform: scale(1.08); outline: 1px solid var(--gold); }
   .hint { color: var(--gold); font-size: 12px; margin: -6px 0 10px; }
@@ -105,6 +117,7 @@
   <section>
     <h2>Classifica dei mazzi</h2>
     <p class="sub">Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto.</p>
+    <p class="hint">👆 Tocca il nome di un mazzo per vedere le sue liste.</p>
     <div id="classifica" class="loading">…</div>
   </section>
 
@@ -176,7 +189,8 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const coloreMazzo = (n) => `var(--${(String(n).split(" ")[0] || "").toLowerCase()}, #888)`;
-const pillMazzo = (n) => el("span", { class: "pill", style: `--c:${coloreMazzo(n)}` }, n);
+// pill dell'archetipo: toccandola si aprono le sue liste
+const pillMazzo = (n) => { const p = el("span", { class: "pill arch", style: `--c:${coloreMazzo(n)}`, title: `Liste di ${n}` }, n); p.addEventListener("click", (e) => { e.stopPropagation(); apriArchetipo(n); }); return p; };
 const pillTester = (n) => el("span", { class: "pill", style: `--c:var(--${n.toLowerCase()}, #888)` }, n);
 const pct = (v) => Math.round(v * 100) + "%";
 const heat = (p) => { const t = Math.abs(p - .5) * 2; return p >= .5 ? `rgba(63,181,109,${.18 + .6 * t})` : `rgba(224,87,79,${.18 + .6 * t})`; };
@@ -245,7 +259,9 @@ function render(registro, mazziRows) {
   const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(m)} 80%, white)` }, m))));
   const tbody = el("tbody");
   for (const a of mazzi) {
-    const tr = el("tr", {}, el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(a)} 80%, white)` }, a));
+    const th = el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(a)} 80%, white)`, title: `Liste di ${a}` }, a);
+    th.addEventListener("click", () => apriArchetipo(a));
+    const tr = el("tr", {}, th);
     for (const b of mazzi) {
       if (a === b) { tr.append(el("td", { class: "self" })); continue; }
       const x = mu.get(a + "|" + b);
@@ -316,6 +332,75 @@ function apriMatchup(a, b, M) {
       el("div", { class: "com" + ((r.com || r.carte) ? "" : " none") }, [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ") || "Nessun commento"))));
   document.getElementById("modal-bg").classList.add("open");
 }
+// ===== Liste dei mazzi (deckbuilder) =====
+const LISTE_API = "https://api.github.com/repos/DomenicoTAO/supreme-fiesta/contents/data.json?ref=master";
+const LISTE_RAW = "https://raw.githubusercontent.com/DomenicoTAO/supreme-fiesta/master/data.json";
+const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
+let datiListe = null; // Promise di { liste, carte }
+function caricaListe() {
+  if (window.VALHALLA_LISTE) return Promise.resolve(window.VALHALLA_LISTE);
+  if (!datiListe) {
+    const liste = fetch(LISTE_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(() => fetch(LISTE_RAW + "?t=" + Date.now()).then((r) => r.json()));
+    const carte = fetch(CARTE_CSV).then((r) => r.text()).then(parseCSV).catch(() => []);
+    datiListe = Promise.all([liste, carte]).then(([liste, carte]) => ({ liste, carte }));
+    datiListe.catch(() => { datiListe = null; });
+  }
+  return datiListe;
+}
+// lista salvata -> Map(id carta -> copie), più l'elenco delle carte
+function contaLista(l, perImg) {
+  const m = new Map();
+  for (const img of l.imgs || []) { const c = perImg.get(img); const k = c ? c.id : String(img).replace(/\.jpg$/i, ""); m.set(k, (m.get(k) || 0) + 1); }
+  return m;
+}
+async function apriArchetipo(arch) {
+  const box = document.getElementById("modal");
+  const chiudi = () => { const b = el("button", { class: "modal-close", "aria-label": "Chiudi" }, "✕"); b.addEventListener("click", chiudiModal); return b; };
+  const testa = () => el("div", { class: "modal-head" }, el("span", { class: "pill", style: `--c:${coloreMazzo(arch)}` }, arch), chiudi());
+  box.replaceChildren(testa(), el("p", { class: "sub" }, "Caricamento delle liste…"));
+  document.getElementById("modal-bg").classList.add("open");
+  let dati;
+  try { dati = await caricaListe(); } catch (e) { box.replaceChildren(testa(), el("p", { class: "err" }, "Non riesco a leggere le liste. Riprova tra poco.")); return; }
+  const perImg = new Map(dati.carte.map((c) => [c.jpg, c]));
+  const perId = new Map(dati.carte.map((c) => [c.id, c]));
+  // carte diverse con lo stesso nome (es. i due Helsmenn): si aggiunge il codice
+  const quanti = new Map(); for (const c of dati.carte) if (!/^A/i.test(c.id)) quanti.set(c.nome, (quanti.get(c.nome) || 0) + 1);
+  const nomeCarta = (id) => { const c = perId.get(id); return !c ? id : (quanti.get(c.nome) > 1 || /^A/i.test(id)) ? `${c.nome} (${id})` : c.nome; };
+  const ordine = new Map(dati.carte.map((c, i) => [c.id, i]));
+  const ordina = (ids) => ids.sort((a, b) => (ordine.get(a) ?? 1e9) - (ordine.get(b) ?? 1e9));
+  const elenco = (m) => ordina([...m.keys()]).flatMap((id, i) => [i ? ", " : "", el("span", { class: "q" }, m.get(id) + "×"), " " + nomeCarta(id)]);
+  const link = (nome) => `deckbuilder.html?lista=${encodeURIComponent(nome)}`;
+  const liste = Object.entries(dati.liste).filter(([, l]) => l.archetipo === arch)
+    .sort((a, b) => String(b[1].data || "").localeCompare(String(a[1].data || "")) || a[0].localeCompare(b[0]));
+  const nuova = el("a", { class: "btn", href: `deckbuilder.html?archetipo=${encodeURIComponent(arch)}` }, "＋ Nuova lista");
+  if (!liste.length) {
+    box.replaceChildren(testa(), el("p", { class: "sub" }, "Nessuna lista salvata con questo archetipo. Nel deckbuilder puoi crearne una o assegnare l'archetipo a una lista esistente."), el("div", { style: "display:flex;padding-bottom:10px" }, nuova));
+    return;
+  }
+  const conti = liste.map(([n, l]) => [n, l, contaLista(l, perImg)]);
+  // nucleo comune: le copie presenti in tutte le liste
+  const nucleo = new Map();
+  if (conti.length > 1) {
+    for (const [id, q] of conti[0][2]) { const min = Math.min(...conti.map(([, , m]) => m.get(id) || 0)); if (min > 0) nucleo.set(id, min); }
+  }
+  const nNucleo = [...nucleo.values()].reduce((s, q) => s + q, 0);
+  const blocchi = conti.map(([nome, l, m]) => {
+    const extra = new Map();
+    for (const [id, q] of m) { const d = q - (nucleo.get(id) || 0); if (d > 0) extra.set(id, d); }
+    const meta = [l.autore, l.data ? fmtData(l.data) : ""].filter(Boolean).join(" · ");
+    return el("div", { class: "lista" },
+      el("div", { class: "top" }, el("span", { class: "nm" }, nome), meta ? el("span", { class: "meta" }, meta) : null, el("a", { href: link(nome) }, "Apri nel deckbuilder →")),
+      l.note ? el("div", { class: "com", style: "font-style:normal" }, l.note) : null,
+      el("div", { class: "carte" }, conti.length > 1 ? el("span", { class: "lab" }, extra.size ? "Oltre al nucleo:" : "Solo il nucleo") : null, extra.size ? elenco(extra) : null));
+  });
+  box.replaceChildren(testa(),
+    el("div", { class: "top", style: "display:flex;align-items:center;gap:8px" }, el("span", { class: "sub", style: "margin:0" }, `${liste.length} ${liste.length === 1 ? "lista" : "liste"}`), nuova),
+    nucleo.size ? el("div", { class: "nucleo carte" }, el("span", { class: "lab" }, `Nucleo comune (${nNucleo} carte):`), elenco(nucleo)) : (conti.length > 1 ? el("p", { class: "sub" }, "Le liste non hanno carte in comune.") : null),
+    ...blocchi);
+}
+
 function chiudiModal() { document.getElementById("modal-bg").classList.remove("open"); }
 document.getElementById("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModal(); });
