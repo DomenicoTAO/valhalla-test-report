@@ -228,7 +228,7 @@ const TRATTI = {
   VELOCE: { img: "icone/veloce.png", nome: "Veloce" }, LENTO: { img: "icone/lento.png", nome: "Lento" },
   PRESCELTO: { img: "icone/prescelto.png", nome: "Prescelto" }, PROTETTO: { img: "icone/protetto.png", nome: "Protetto" },
   SECCO: { img: "icone/secco.png", nome: "Secco" }, IMMORTALE: { img: "icone/immortale.png", nome: "Immortale" },
-  SEMPLICE: { testo: "♟", nome: "Personaggio semplice" },
+  SEMPLICE: { img: "icone/semplice.png", nome: "Personaggio semplice" },
 };
 const ALIAS_TRATTI = { TABLETOPBADGES_36: "PROTETTO" };
 const trattoDaFile = (f) => { let k = String(f).split("/").pop().replace(/\.(png|webp|svg|jpe?g)$/i, "").toUpperCase(); k = ALIAS_TRATTI[k] || k; return TRATTI[k] ? k : null; };
@@ -377,7 +377,7 @@ function disegnaGriglia() {
   // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
   const lista = CARTE.filter((c) => (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
     (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)) &&
-    (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.tratti.size || [...filtro.tratti].some((t) => c.tratti.has(t))));
+    (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.tratti.size || [...filtro.tratti].every((t) => c.tratti.has(t))));
   ordinaCarte(lista, ord.carte);
   const g = $("griglia");
   g.classList.toggle("conmazzo", mazzo.size > 0);
