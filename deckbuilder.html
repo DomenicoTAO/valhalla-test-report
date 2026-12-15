@@ -425,8 +425,15 @@ function aggiungi(c) {
 }
 function togli(c) { const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); modificato = true; ridisegna(); }
 function ingrandisci(c) {
+  // subito la miniatura già scaricata (ingrandita), poi la versione grande appena Drive la prepara
+  const img = el("img", { class: "zoomimg", src: thumb(c.png, 300), alt: c.nome, style: "width:min(420px,90vw);aspect-ratio:63/88;object-fit:cover;background:var(--panel2)" });
+  const nota = el("div", { class: "sub" }, "Carico l'immagine grande…");
+  const grande = new Image();
+  grande.onload = () => { img.src = grande.src; nota.remove(); };
+  grande.onerror = () => { nota.textContent = "Immagine grande non disponibile."; };
+  grande.src = thumb(c.png, 800);
   apriModal(el("div", { style: "display:flex;flex-direction:column;align-items:center;gap:10px" },
-    el("img", { class: "zoomimg", src: thumb(c.png, 800), alt: c.nome }),
+    img, nota,
     el("div", {}, pill(c.nome, c.colore), " ", el("span", { class: "sub" }, `${c.id} · ${cap(c.regno)}${c.semplice ? " · personaggio semplice" : ""}`)),
     el("div", { style: "display:flex;gap:8px" }, el("button", { onclick: () => togli(c) }, "− Togli"), el("button", { class: "primary", onclick: () => aggiungi(c) }, "＋ Aggiungi"))), true);
 }
