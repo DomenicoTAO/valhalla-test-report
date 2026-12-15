@@ -397,7 +397,7 @@ async function apriArchetipo(arch) {
   });
   box.replaceChildren(testa(),
     el("div", { class: "top", style: "display:flex;align-items:center;gap:8px" }, el("span", { class: "sub", style: "margin:0" }, `${liste.length} ${liste.length === 1 ? "lista" : "liste"}`), nuova),
-    nucleo.size ? el("div", { class: "nucleo carte" }, el("span", { class: "lab" }, `Nucleo comune (${nNucleo} carte):`), elenco(nucleo)) : (conti.length > 1 ? el("p", { class: "sub" }, "Le liste non hanno carte in comune.") : null),
+    ...[nucleo.size ? el("div", { class: "nucleo carte" }, el("span", { class: "lab" }, `Nucleo comune (${nNucleo} carte):`), elenco(nucleo)) : (conti.length > 1 ? el("p", { class: "sub" }, "Le liste non hanno carte in comune.") : null)].filter(Boolean),
     ...blocchi);
 }
 
