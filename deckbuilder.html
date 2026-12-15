@@ -64,7 +64,9 @@
   .card .minus { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 15px; padding: 0; justify-content: center; font-size: 18px;
                  background: rgba(15,18,24,.85); }
   .card .zoom { position: absolute; bottom: 6px; right: 6px; width: 30px; height: 30px; border-radius: 15px; padding: 0; justify-content: center; font-size: 14px; background: rgba(15,18,24,.8); opacity: .85; }
-  .card.off .img { filter: grayscale(.9) brightness(.45); }
+  /* carte che non si possono aggiungere (limite di copie raggiunto o colore diverso): molto scure */
+  .grid .card.off .img, .grid.conmazzo .card.off:not(.inmazzo) .img, .grid.conmazzo .card.off:not(.inmazzo):hover .img { filter: grayscale(1) brightness(.22); }
+  .card.off:not(.inmazzo) .cap { opacity: .45; }
   /* carte già nel mazzo: bordo e alone dorati; le altre attenuate quando il mazzo non è vuoto */
   .card .img { transition: filter .15s, box-shadow .15s; }
   .card.inmazzo .img { border: 2px solid var(--gold); box-shadow: 0 0 0 2px rgba(216,180,90,.35), 0 0 18px rgba(216,180,90,.55); }
@@ -352,7 +354,7 @@ function disegnaGriglia() {
   if (!lista.length) { g.replaceChildren(el("div", { class: "empty" }, CARTE.length ? "Nessuna carta con questi filtri." : "Nessuna carta.")); return; }
   g.replaceChildren(...lista.map((c) => {
     const n = mazzo.get(c.id) || 0;
-    const off = col && c.colore !== "INCOLORE" && c.colore !== col;
+    const off = !!blocco(c);
     const ph = el("div", { class: "ph", style: `--c:${varColore(c.colore)}` }, c.nome, el("small", {}, c.id));
     const img = el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 300) });
     img.addEventListener("load", () => ph.remove());
@@ -363,7 +365,7 @@ function disegnaGriglia() {
       el("div", { class: "ctrl", onclick: (e) => e.stopPropagation() },
         el("button", { title: "Togli una copia", ...(n ? {} : { disabled: "" }), onclick: () => togli(c) }, "−"),
         el("span", { class: "n" + (n ? " on" : "") }, n),
-        el("button", { title: "Aggiungi una copia", onclick: () => aggiungi(c) }, "+"),
+        el("button", { title: "Aggiungi una copia", ...(off ? { disabled: "" } : {}), onclick: () => aggiungi(c) }, "+"),
         el("button", { class: "z", title: "Ingrandisci", onclick: () => ingrandisci(c) }, "🔍")),
       el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id, c.alt ? el("span", { class: "tagalt" }, "ALT") : null, c.semplice ? el("span", { class: "tagsem" }, "♟") : null)),
       el("div", { class: "cap" }, el("span", {}, c.tipo === "EVENTO" ? "Evento" : c.forza != null ? `Forza ${c.forza} · Vita ${c.vita ?? "–"}` : "")));
@@ -403,7 +405,17 @@ const ridisegna = () => {
 };
 
 // ===== Azioni sul mazzo =====
+// motivo per cui una carta non si può aggiungere (stringa vuota = si può)
+function blocco(c) {
+  const col = coloreAttuale();
+  if (col && c.colore !== "INCOLORE" && c.colore !== col) return `Il mazzo è ${cap(col).toLowerCase()}: non puoi aggiungere carte ${PLURALE[c.colore] || c.colore.toLowerCase()}.`;
+  const k = chiaveCopie(c);
+  const gia = voci().filter((v) => chiaveCopie(v.carta) === k).reduce((s, v) => s + v.n, 0);
+  if (gia >= REGOLE.copie) return c.semplice ? `Hai già ${REGOLE.copie} copie di ${c.nome} ${c.id}.` : `Hai già ${REGOLE.copie} carte di nome ${c.nome}.`;
+  return "";
+}
 function aggiungi(c) {
+  const b = blocco(c); if (b) { toast(b); return; }
   const col = coloreAttuale();
   if (col && c.colore !== "INCOLORE" && c.colore !== col) { toast(`Il mazzo è ${cap(col).toLowerCase()}: non puoi aggiungere carte ${PLURALE[c.colore] || c.colore.toLowerCase()}.`); return; }
   const k = chiaveCopie(c);
