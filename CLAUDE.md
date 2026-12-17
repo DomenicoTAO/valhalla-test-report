@@ -72,6 +72,7 @@ Tutto gira nel cloud: il PC di Dome non serve.
 - Modificare lo Zap: leggere prima la skill Zapier `zapier:build-workflows`. Poi `create_workflow_draft` → `update_workflow_draft` con TUTTI i file (sostituisce l'intero insieme) → `run_workflow_draft` di prova (es. `/aiuto` o un risultato ambiguo, che non scrive nel foglio) → `publish_workflow_draft` con `enabled: true` → `get_workflow` per controllare che il trigger sia `active`. Non toccare connessioni e trigger se non serve.
 - Aggiungere un mazzo: riga nella scheda Mazzi + voce in `MAZZI` di `lib/parse.ts` + (se il colore è nuovo) variabile CSS in `index.html`.
 - Aggiungere un tester al bot: il suo id Telegram in `TESTER_IDS` (e il nome in `PILOTI` se nuovo; colore in `index.html` e in `TESTER`).
+- Gruppo Telegram dei test (costante `GRUPPO_ID`): chiunque nel gruppo può usare i comandi di sola lettura in `COMANDI_LIBERI` (`/classifica /matchup /aiuto /start /help /apk`). Registrare risultati e `/annulla` restano ai `TESTER_IDS`.
 
 ## 4. Regole di lavoro
 
