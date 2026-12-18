@@ -183,11 +183,34 @@
   .proxy-solo { display: none; }
   body.modo-proxy .proxy-solo { display: block; }
   body.modo-proxy h2 .proxy-solo { display: inline !important; }
+  body.modo-proxy .proxy-tab.proxy-solo { display: flex !important; }
   body.modo-proxy h2 .no-proxy { display: none !important; }
   body.modo-proxy .no-proxy, body.modo-proxy #b-salva, body.modo-proxy #b-elimina, body.modo-proxy #regole,
   body.modo-proxy #regni-mazzo, body.modo-proxy #colore-mazzo, body.modo-proxy .deckhead { display: none !important; }
   .proxy-info { margin: 10px 0 4px; padding: 9px 12px; border: 1px dashed var(--gold); border-radius: 10px; font-size: 13px; color: #f6e7b0; }
   .proxy-pagine { font-size: 14px; color: var(--fg); margin: 0 0 10px; line-height: 1.5; }
+  /* pagine della stampa proxy */
+  .proxy-tab { display: flex; gap: 6px; margin: 10px 0 8px; }
+  .proxy-tab button.on { border-color: var(--gold); color: var(--gold); }
+  body.modo-proxy.vedi-pagine #ord-box, body.modo-proxy.vedi-pagine #lista { display: none; }
+  body:not(.vedi-pagine) #pagine-box { display: none !important; }
+  .pg { border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin-bottom: 10px; background: var(--panel2); }
+  .pg-head { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; color: var(--muted); }
+  .pg-head b { color: var(--fg); font-family: Cinzel, serif; }
+  .pg-head button { margin-left: auto; padding: 2px 8px; font-size: 12px; }
+  .pg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .slot { aspect-ratio: 63 / 88; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: #141922; cursor: pointer; position: relative; padding: 0; }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot.vuoto { border: 1px dashed #3a4558; background: transparent; }
+  .slot.vuoto::after { content: "+"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #3a4558; font-size: 20px; }
+  .slot .nm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; padding: 3px; color: var(--muted); }
+  .slot.sel { outline: 3px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 12px rgba(216,180,90,.7); }
+  body.sposta .slot:not(.sel):hover { outline: 2px dashed var(--gold); }
+  .sel-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 8px;
+             background: #2b2210; border: 1px solid var(--gold); border-radius: 10px; font-size: 13px; color: #f6e7b0; }
+  .sel-bar span { flex: 1 1 160px; }
+  .sel-bar button { padding: 4px 10px; font-size: 12px; }
+  .pg-az { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
   .proxy-pagine .tot { font-family: Cinzel, serif; font-weight: 800; font-size: 20px; margin-right: 6px; }
   .proxy-pagine b { color: var(--gold); }
   /* pagina Liste salvate */
@@ -332,7 +355,9 @@
         <select id="autore"><option value="">Autore…</option></select>
       </div>
       <textarea id="note" class="no-proxy" rows="1" placeholder="Note (facoltative)"></textarea>
-      <div class="ordina" style="margin:12px 0 6px"><span class="sub">Ordina per</span> <select id="ord-mazzo"></select><button id="dir-mazzo" class="dir" title="Inverti l'ordine">↓</button></div>
+      <div class="proxy-tab proxy-solo" style="display:none"><button id="t-pagine" class="on">📄 Pagine</button><button id="t-elenco">☰ Elenco</button></div>
+      <div id="pagine-box" class="proxy-solo"></div>
+      <div class="ordina" id="ord-box" style="margin:12px 0 6px"><span class="sub">Ordina per</span> <select id="ord-mazzo"></select><button id="dir-mazzo" class="dir" title="Inverti l'ordine">↓</button></div>
       <div class="dl" id="lista"></div>
       <div class="deckhead"><span class="count" id="conta">0/30</span><span class="sub" id="colore-mazzo"></span></div>
       <div class="regni-mazzo" id="regni-mazzo"></div>
@@ -624,12 +649,13 @@ function disegnaGriglia() {
 function disegnaMazzo() {
   const v = voci(), r = controllaMazzo(v);
   if (inProxy) {
-    const n = v.reduce((t, x) => t + x.n, 0), pag = Math.ceil(n / CARTE_PAGINA), resto = n % CARTE_PAGINA, mancano = resto ? CARTE_PAGINA - resto : 0;
+    const n = v.reduce((t, x) => t + x.n, 0), pag = pagineUsate(), mancano = pag * CARTE_PAGINA - n;
     $("conta").textContent = `${n} ${n === 1 ? "carta" : "carte"}`; $("conta").className = "count";
     $("mconta").textContent = `${n} · ${pag} pag.`; $("mconta").className = "count";
     $("mnome").textContent = "Stampa proxy";
-    $("proxy-pagine").replaceChildren(...(n ? [el("span", { class: "tot" }, `${n} ${n === 1 ? "carta" : "carte"}`), el("b", {}, `${pag} ${pag === 1 ? "pagina" : "pagine"}`), " da stampare (9 carte per pagina) · ",
-      mancano ? el("span", {}, "mancano ", el("b", {}, mancano), ` ${mancano === 1 ? "carta" : "carte"} per completare l'ultima pagina`) : el("span", {}, "ultima pagina completa ✓")] : ["Tocca una carta per aggiungerla."]));
+    $("proxy-pagine").replaceChildren(...(n ? [el("span", { class: "tot" }, `${n} ${n === 1 ? "carta" : "carte"}`), el("b", {}, `${pag} ${pag === 1 ? "pagina" : "pagine"}`), " da stampare · ",
+      mancano ? el("span", {}, el("b", {}, mancano), ` ${mancano === 1 ? "spazio vuoto" : "spazi vuoti"} da riempire per avere pagine piene`) : el("span", {}, "tutte le pagine piene ✓")] : ["Tocca una carta per aggiungerla."]));
+    disegnaPagine();
   }
   if (!inProxy) $("conta").textContent = `${r.tot}/${REGOLE.carte}` + (r.vcm ? " + VCM" : "") + (r.token ? ` + ${r.token} token` : ""); $("conta").className = "count" + (r.valido ? " ok" : "");
   if (!inProxy) { $("mconta").textContent = `${r.tot}/${REGOLE.carte}` + (r.vcm ? " +V" : "") + (r.token ? ` +${r.token}T` : ""); $("mconta").className = "count" + (r.valido ? " ok" : "");
@@ -694,7 +720,7 @@ function blocco(c) {
   return "";
 }
 function aggiungi(c) {
-  if (inProxy) { mazzo.set(c.id, (mazzo.get(c.id) || 0) + 1); ridisegna(); return; }
+  if (inProxy) { aggiungiProxy(c.id); sincronizzaProxy(); ridisegna(); return; }
   const b = blocco(c); if (b) { toast(b); return; }
   const col = coloreAttuale();
   if (col && c.colore !== "INCOLORE" && c.colore !== col) { toast(`Il mazzo è ${cap(col).toLowerCase()}: non puoi aggiungere carte ${PLURALE[c.colore] || c.colore.toLowerCase()}.`); return; }
@@ -703,7 +729,7 @@ function aggiungi(c) {
   if (gia >= REGOLE.copie) { toast(c.semplice ? `Hai già ${REGOLE.copie} copie di ${c.nome} ${c.id}.` : `Hai già ${REGOLE.copie} carte di nome ${c.nome}.`); return; }
   mazzo.set(c.id, (mazzo.get(c.id) || 0) + 1); modificato = true; ridisegna();
 }
-function togli(c) { const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); if (!inProxy) modificato = true; ridisegna(); }
+function togli(c) { if (inProxy) { togliProxy(c.id); sincronizzaProxy(); ridisegna(); return; } const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); if (!inProxy) modificato = true; ridisegna(); }
 function ingrandisci(c, soloLettura = false) {
   // subito la miniatura già scaricata (ingrandita), poi la versione grande appena Drive la prepara
   const img = el("img", { class: "zoomimg", src: thumb(c.png, 300), alt: c.nome, style: "width:min(420px,90vw);aspect-ratio:63/88;object-fit:cover;background:var(--panel2)" });
@@ -821,7 +847,14 @@ async function creaPDF(urls, nome) {
     stato("PDF pronto ✓");
   } catch (e) { stato("Non sono riuscito a creare il PDF: " + e.message, true); }
 }
-const pdf = () => creaPDF(payload("").urls, inProxy ? "proxy" : $("nome").value.trim());
+// spazio vuoto nel PDF: carta bianca (scelta di Dome), pubblicata con il sito
+const VUOTO = "https://domenicotao.github.io/valhalla-test-report/icone/carta_bianca.png";
+function urlsProxy() {
+  const u = pagineProxy.slice(0, pagineUsate()).flat().map((id) => id ? thumb(PER_ID.get(id).png) : VUOTO);
+  while (u.length && u[u.length - 1] === VUOTO) u.pop();
+  return u;
+}
+const pdf = () => inProxy ? creaPDF(urlsProxy(), "proxy") : creaPDF(payload("").urls, $("nome").value.trim());
 
 // ===== Pagina Liste salvate =====
 const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "", regno: "" };
@@ -829,22 +862,66 @@ const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: 
 // tre viste: "liste" (pagina principale), "mazzo" (una lista in sola lettura), "editor" (costruzione/modifica)
 let vistaAttuale = "editor", listaVista = null, eliminataInModifica = null, daLettura = null, dopoIndietro = null;
 // modalità stampa proxy: mazzo a parte, nessuna regola, niente salvataggio
-let inProxy = false, mazzoProxy = new Map(), editorDaParte = null;
+let inProxy = false, editorDaParte = null;
 const CARTE_PAGINA = 9;
+// la disposizione è la verità: pagine di 9 spazi (id della carta o null); il mazzo (conteggi) si ricava da qui
+let pagineProxy = [], selProxy = null, vediPagine = true;
+const pagineUsate = () => { let k = pagineProxy.length; while (k && pagineProxy[k - 1].every((x) => !x)) k--; return k; };
+const nuovaPagina = () => Array(CARTE_PAGINA).fill(null);
+function contaProxy() { const m = new Map(); for (const p of pagineProxy) for (const id of p) if (id) m.set(id, (m.get(id) || 0) + 1); return m; }
+function sincronizzaProxy() { mazzo = contaProxy(); }
+function aggiungiProxy(id) {
+  // dopo l'ultima carta presente (non riempie i buchi lasciati apposta)
+  let ultima = -1; pagineProxy.forEach((p, i) => p.forEach((x, j) => { if (x) ultima = i * CARTE_PAGINA + j; }));
+  const pos = ultima + 1, pi = Math.floor(pos / CARTE_PAGINA);
+  while (pagineProxy.length <= pi) pagineProxy.push(nuovaPagina());
+  pagineProxy[pi][pos % CARTE_PAGINA] = id;
+}
+function togliProxy(id) { // toglie l'ultima copia di quella carta
+  for (let i = pagineProxy.length - 1; i >= 0; i--) { const j = pagineProxy[i].lastIndexOf(id); if (j >= 0) { pagineProxy[i][j] = null; break; } }
+  pagineProxy.length = Math.max(pagineUsate(), 0); selProxy = null;
+}
+function disponiInOrdine(m) { pagineProxy = []; for (const { carta, n } of vociDa(m)) for (let k = 0; k < n; k++) aggiungiProxy(carta.id); selProxy = null; }
 function entraProxy() {
   if (inProxy) return;
-  editorDaParte = { mazzo, aperta, modificato }; mazzo = mazzoProxy; aperta = null; modificato = false; inProxy = true;
-  document.body.classList.add("modo-proxy"); ultimoColore = undefined; ridisegna();
+  editorDaParte = { mazzo, aperta, modificato }; aperta = null; modificato = false; inProxy = true; sincronizzaProxy();
+  document.body.classList.add("modo-proxy"); document.body.classList.toggle("vedi-pagine", vediPagine); ultimoColore = undefined; ridisegna();
 }
 function esciProxy() {
   if (!inProxy) return;
-  mazzoProxy = mazzo; ({ mazzo, aperta, modificato } = editorDaParte); editorDaParte = null; inProxy = false;
-  document.body.classList.remove("modo-proxy"); ultimoColore = undefined; ridisegna();
+  ({ mazzo, aperta, modificato } = editorDaParte); editorDaParte = null; inProxy = false; selProxy = null;
+  document.body.classList.remove("modo-proxy", "vedi-pagine", "sposta"); ultimoColore = undefined; ridisegna();
 }
 function apriProxy(carte) {
-  if (carte) mazzoProxy = new Map(carte);
-  if (vistaAttuale === "proxy" && carte) { mazzo = mazzoProxy; ridisegna(); return; }
+  if (carte) disponiInOrdine(carte);
+  if (vistaAttuale === "proxy" && carte) { sincronizzaProxy(); ridisegna(); return; }
   vista("proxy");
+}
+// tocco su uno spazio: seleziona, oppure sposta/scambia la carta selezionata
+function toccaSlot(pi, j) {
+  if (!selProxy) { if (pagineProxy[pi][j]) selProxy = { pi, j }; }
+  else if (selProxy.pi === pi && selProxy.j === j) selProxy = null;
+  else { const a = pagineProxy[selProxy.pi][selProxy.j]; pagineProxy[selProxy.pi][selProxy.j] = pagineProxy[pi][j]; pagineProxy[pi][j] = a; selProxy = null; }
+  disegnaMazzo(); // aggiorna anche il conteggio delle pagine (e ridisegna le pagine)
+}
+function disegnaPagine() {
+  const box = $("pagine-box"); if (!box) return;
+  document.body.classList.toggle("sposta", !!selProxy);
+  const sel = selProxy && PER_ID.get(pagineProxy[selProxy.pi][selProxy.j]);
+  const barra = sel ? el("div", { class: "sel-bar" }, el("span", {}, `${sel.nome}: tocca un altro spazio per spostarla (se è occupato, le carte si scambiano).`),
+    el("button", { class: "danger", onclick: () => { pagineProxy[selProxy.pi][selProxy.j] = null; selProxy = null; sincronizzaProxy(); ridisegna(); } }, "✕ Togli questa copia"),
+    el("button", { onclick: () => { selProxy = null; disegnaPagine(); } }, "Annulla")) : "";
+  const pagine = pagineProxy.map((p, pi) => el("div", { class: "pg" },
+    el("div", { class: "pg-head" }, el("b", {}, `Pagina ${pi + 1}`), `${p.filter(Boolean).length}/${CARTE_PAGINA}`,
+      p.every((x) => !x) ? el("button", { title: "Togli questa pagina vuota", onclick: () => { pagineProxy.splice(pi, 1); selProxy = null; disegnaPagine(); disegnaMazzo(); } }, "🗑 Togli pagina") : ""),
+    el("div", { class: "pg-grid" }, ...p.map((id, j) => { const c = id && PER_ID.get(id);
+      return el("button", { class: "slot" + (c ? "" : " vuoto") + (selProxy && selProxy.pi === pi && selProxy.j === j ? " sel" : ""), title: c ? `${c.nome} (${c.id})` : "Spazio vuoto", onclick: () => toccaSlot(pi, j) },
+        c ? el("span", { class: "nm" }, c.nome) : "", c ? el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 200), onerror: (e) => e.target.remove() }) : ""); }))));
+  box.replaceChildren(barra,
+    el("div", { class: "pg-az" },
+      el("button", { onclick: () => { pagineProxy.push(nuovaPagina()); disegnaPagine(); disegnaMazzo(); } }, "＋ Pagina"),
+      el("button", { title: "Compatta le carte togliendo gli spazi vuoti", onclick: () => { disponiInOrdine(contaProxy()); disegnaPagine(); disegnaMazzo(); } }, "↺ Riordina")),
+    ...(pagine.length ? pagine : [el("div", { class: "empty" }, "Tocca una carta a sinistra per aggiungerla.")]));
 }
 function urlVista(v) {
   if (v === "liste") return location.pathname;
@@ -1059,8 +1136,10 @@ function collega() {
   for (const id of ["archetipo", "autore", "note"]) $(id).addEventListener("input", () => { modificato = true; });
   $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
   $("b-salva").onclick = salva; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
-  $("b-svuota").onclick = async () => { if (await chiedi({ titolo: "Svuotare il mazzo?", testo: "Tutte le carte verranno tolte dal mazzo.", ok: "Svuota", pericolo: true })) { mazzo = new Map(); if (!inProxy) modificato = true; ridisegna(); } };
+  $("b-svuota").onclick = async () => { if (await chiedi({ titolo: "Svuotare il mazzo?", testo: "Tutte le carte verranno tolte dal mazzo.", ok: "Svuota", pericolo: true })) { if (inProxy) { pagineProxy = []; selProxy = null; sincronizzaProxy(); } else { mazzo = new Map(); modificato = true; } ridisegna(); } };
   $("b-proxy").onclick = () => { if (vistaAttuale !== "proxy") apriProxy(); };
+  const scheda = (p) => { vediPagine = p; document.body.classList.toggle("vedi-pagine", p); $("t-pagine").classList.toggle("on", p); $("t-elenco").classList.toggle("on", !p); };
+  $("t-pagine").onclick = () => scheda(true); $("t-elenco").onclick = () => scheda(false);
   $("b-nuovo").onclick = async () => { esciProxy(); if (!(await perdiModifiche())) return; nuovo(false); if (vistaAttuale !== "editor") vista("editor"); else segnaURL("?nuovo"); };
   $("b-liste").onclick = () => { if (vistaAttuale !== "liste") vista("liste"); };
   $("b-apri").onclick = () => { const d = $("deck"); d.classList.toggle("open"); $("b-apri").textContent = d.classList.contains("open") ? "Carte ▼" : "Mazzo ▲"; suPagina(); };
