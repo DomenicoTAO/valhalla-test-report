@@ -183,7 +183,17 @@
   .ro-note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: var(--panel2); border-radius: 0 8px 8px 0; font-size: 14px; white-space: pre-wrap; }
   .ro-stato { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
   .ro-stato .rules { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-  .ro-grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; }
+  .ro-grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 22px 0 8px; display: flex; align-items: center; gap: 10px; }
+  .ro-grp .ireg { width: 34px; height: 34px; object-fit: contain; }
+  .ro-grp b { color: var(--fg); font-family: Cinzel, serif; font-size: 16px; letter-spacing: .05em; font-weight: 600; }
+  /* riepilogo dei regni nel pannello del mazzo */
+  .regni-mazzo { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+  .regni-mazzo .rg { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 999px; border: 1px solid var(--line);
+                     background: var(--panel2); font-size: 13px; font-weight: 600; }
+  .regni-mazzo .rg .ireg { width: 24px; height: 24px; object-fit: contain; opacity: .8; }
+  .regni-mazzo .rg.vcm { border-color: var(--gold); box-shadow: 0 0 10px rgba(216,180,90,.45); color: var(--gold); }
+  .regni-mazzo .rg.vcm .ireg { opacity: 1; }
+  .regni-mazzo .rg small { color: var(--muted); font-weight: 400; }
   .ro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .ro-card .cap span { white-space: nowrap; }
   .ro-card { cursor: zoom-in; min-width: 0; }
@@ -294,6 +304,7 @@
       <div class="ordina" style="margin:12px 0 6px"><span class="sub">Ordina per</span> <select id="ord-mazzo"></select><button id="dir-mazzo" class="dir" title="Inverti l'ordine">↓</button></div>
       <div class="dl" id="lista"></div>
       <div class="deckhead"><span class="count" id="conta">0/30</span><span class="sub" id="colore-mazzo"></span></div>
+      <div class="regni-mazzo" id="regni-mazzo"></div>
       <ul class="rules" id="regole"></ul>
      </div>
      <div class="deck-foot">
@@ -383,6 +394,9 @@ function ordinaCarte(arr, o) {
   });
 }
 const COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "VIOLA", "INCOLORE"];
+// icone dei regni (fornite da Dome), in icone/regni/<regno>.png, 96 px trasparenti
+const REGNI_ICONA = ["ASGARD", "VANAHEIM", "MIDGARD", "JOTUNHEIM", "HEL", "MUSPELHEIM", "NIFLHEIM", "ALFHEIM", "NIDAVELLIR"];
+const iconaRegno = (r, cls = "ireg") => REGNI_ICONA.includes(r) ? el("img", { class: cls, src: `icone/regni/${r.toLowerCase()}.png`, alt: cap(r), title: cap(r) }) : null;
 const PLURALE = { GIALLO: "gialle", VERDE: "verdi", BLU: "blu", MARRONE: "marroni", VIOLA: "viola" };
 const thumb = (id, w = 600) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
 
@@ -559,6 +573,13 @@ function disegnaMazzo() {
   $("mnome").textContent = $("nome").value || "Nuovo mazzo";
   $("colore-mazzo").replaceChildren(r.colore ? pill(r.colore === "INCOLORE" ? "Senza colore" : cap(r.colore), r.colore) : "");
   $("regole").replaceChildren(...(r.tot ? r.righe : []).map((x) => el("li", { class: x.ok ? "good" : "bad" }, x.t)));
+  // carte per regno (nelle 30): a VCM_SOGLIA si sblocca il Valhalla Calling Me del regno
+  const perRegno = new Map();
+  for (const { carta: c, n } of v) if (!c.token && !c.vcm && c.regno && c.regno !== "INCOLORE") perRegno.set(c.regno, (perRegno.get(c.regno) || 0) + n);
+  $("regni-mazzo").replaceChildren(...[...perRegno].sort((a, b) => b[1] - a[1]).map(([rg, n]) => el("span", {
+      class: "rg" + (n >= VCM_SOGLIA ? " vcm" : ""),
+      title: `${cap(rg)}: ${n} carte` + (n >= VCM_SOGLIA ? " – Valhalla Calling Me disponibile" : ` – ne mancano ${VCM_SOGLIA - n} per il Valhalla Calling Me`) },
+    iconaRegno(rg) || "", n, n >= VCM_SOGLIA ? el("small", {}, "VCM") : "")));
   const box = $("lista");
   if (!v.length) box.replaceChildren(el("div", { class: "empty" }, "Tocca una carta per aggiungerla al mazzo."));
   else {
@@ -784,7 +805,8 @@ function disegnaMazzoLettura(n) {
   const gruppi = [...perRegno.values()].sort((a, b) => (a.k === "~TOKEN") - (b.k === "~TOKEN") || b.tot - a.tot || a.i - b.i);
   for (const g of gruppi) {
     g.carte.sort((a, b) => b.c.vcm - a.c.vcm || a.c.i - b.c.i);
-    g.titolo = g.k === "~TOKEN" ? `Token (${g.tot}, non contano nelle 30)` : `${g.k === "~" ? "Senza regno" : cap(g.k)} (${g.tot})` + (g.vcm ? " + Valhalla Calling Me" : "");
+    g.titolo = g.k === "~TOKEN" ? [el("b", {}, "Token"), ` ${g.tot} · non contano nelle 30`]
+      : [iconaRegno(g.k) || "", el("b", {}, g.k === "~" ? "Senza regno" : cap(g.k)), ` ${g.tot} ${g.tot === 1 ? "carta" : "carte"}` + (g.vcm ? " + Valhalla Calling Me" : "")];
   }
   const scheda = ({ c, q }) => el("div", { class: "ro-card", title: `${c.nome} (${c.id})`, onclick: () => ingrandisci(c, true) },
     el("div", { class: "img", style: `--c:${varColore(c.colore)}` },
@@ -804,7 +826,7 @@ function disegnaMazzoLettura(n) {
     l.note ? el("div", { class: "ro-note" }, l.note) : "",
     el("div", { class: "ro-stato" }, el("span", { class: "count" + (r.valido ? " ok" : "") }, `${r.tot}/${REGOLE.carte}` + (r.vcm ? " + VCM" : "") + (r.token ? ` + ${r.token} token` : "")), el("ul", { class: "rules" }, ...righeRegole)),
     persi.length ? el("div", { class: "persi", style: "color:#f0a29d;font-size:13px;margin-top:8px" }, `⚠ ${persi.length} ${persi.length === 1 ? "carta non è" : "carte non sono"} più nel foglio delle carte e non ${persi.length === 1 ? "viene mostrata" : "vengono mostrate"}.`) : "",
-    ...(v.length ? gruppi.flatMap((x) => [el("div", { class: "ro-grp" }, x.titolo), el("div", { class: "ro-grid" }, ...x.carte.map(scheda))]) : [el("div", { class: "empty" }, "La lista è vuota.")]));
+    ...(v.length ? gruppi.flatMap((x) => [el("div", { class: "ro-grp" }, ...x.titolo), el("div", { class: "ro-grid" }, ...x.carte.map(scheda))]) : [el("div", { class: "empty" }, "La lista è vuota.")]));
 }
 async function modificaLista(n) {
   if (!(aperta === n && modificato)) { if (!(await perdiModifiche())) return; apriLista(n); }
