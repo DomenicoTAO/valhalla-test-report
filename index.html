@@ -10,7 +10,7 @@
   :root {
     --bg: #0f1218; --panel: #171c25; --panel2: #1d2430; --line: #2a3342;
     --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
-    --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0;
+    --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0; --incolore: #a8b0bd;
     --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd;
   }
   * { box-sizing: border-box; }
@@ -78,6 +78,9 @@
   .modal .item .d { color: var(--muted); font-size: 12px; margin-right: 4px; }
   .modal .item .com { font-size: 14px; color: var(--fg); font-style: normal; margin-top: 6px; }
   .modal .item .com.none { color: var(--muted); font-style: italic; }
+  .pill .ireg { width: 16px; height: 16px; object-fit: contain; margin: 0 -2px 0 -2px; }
+  .pill.conicona::before { display: none; }
+  th .ireg { width: 16px; height: 16px; object-fit: contain; vertical-align: -3px; margin-right: 4px; }
   .pill.arch { cursor: pointer; } .pill.arch:hover { border-color: var(--c); color: white; }
   table.hm tbody th { cursor: pointer; } table.hm tbody th:hover { text-decoration: underline; }
   .lista { border-top: 1px solid var(--line); padding: 10px 0; }
@@ -188,15 +191,50 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : String(k));
   return e;
 };
-const coloreMazzo = (n) => `var(--${(String(n).split(" ")[0] || "").toLowerCase()}, #888)`;
+// colore e regno di ogni archetipo, ricavati dalle liste salvate del deckbuilder (regola di Dome):
+// colore = quello della maggior parte delle liste; simbolo del regno = se la maggior parte delle liste ha almeno 20 carte di quel regno.
+// Senza liste (o senza maggioranza) il colore resta quello della prima parola del nome e il simbolo non c'è.
+const ARCH = new Map();
+const SOGLIA_REGNO = 20;
+const REGNI_ICONA = ["ASGARD", "VANAHEIM", "MIDGARD", "JOTUNHEIM", "HEL", "MUSPELHEIM", "NIFLHEIM", "ALFHEIM", "NIDAVELLIR"];
+function calcolaArchetipi({ liste, carte }) {
+  const perImg = new Map(carte.map((r) => [r.jpg, r]));
+  const perArch = new Map();
+  for (const l of Object.values(liste || {})) {
+    if (!l || !l.archetipo) continue;
+    const regni = new Map(), colori = new Map();
+    for (const img of l.imgs || []) {
+      const r = perImg.get(img); if (!r) continue;
+      const col = (r.colore || "").toUpperCase(), rg = (r.regno || "").toUpperCase();
+      if (String(r.token).toUpperCase() === "TRUE") continue; // token e Valhalla Calling Me non contano
+      if (col && col !== "INCOLORE") colori.set(col, (colori.get(col) || 0) + 1);
+      if (rg && rg !== "INCOLORE") regni.set(rg, (regni.get(rg) || 0) + 1);
+    }
+    const colore = (l.color && String(l.color).toUpperCase() !== "INCOLORE") ? String(l.color).toUpperCase() : ([...colori].sort((a, b) => b[1] - a[1])[0] || [])[0];
+    const regno = ([...regni].find(([, n]) => n >= SOGLIA_REGNO) || [])[0];
+    if (!perArch.has(l.archetipo)) perArch.set(l.archetipo, []);
+    perArch.get(l.archetipo).push({ colore, regno });
+  }
+  ARCH.clear();
+  for (const [a, ls] of perArch) {
+    const maggioranza = (k) => { const c = new Map(); for (const x of ls) if (x[k]) c.set(x[k], (c.get(x[k]) || 0) + 1); const [v, n] = [...c].sort((p, q) => q[1] - p[1])[0] || []; return n > ls.length / 2 ? v : null; };
+    ARCH.set(a, { colore: maggioranza("colore"), regno: maggioranza("regno"), liste: ls.length });
+  }
+}
+const coloreMazzo = (n) => { const a = ARCH.get(n); const c = a && a.colore ? a.colore : (String(n).split(" ")[0] || ""); return `var(--${c.toLowerCase()}, #888)`; };
+const iconaArch = (n) => { const a = ARCH.get(n); return a && a.regno && REGNI_ICONA.includes(a.regno) ? el("img", { class: "ireg", src: `icone/regni/${a.regno.toLowerCase()}.png`, alt: a.regno, title: `Regno principale: ${a.regno[0] + a.regno.slice(1).toLowerCase()}` }) : null; };
 // pill dell'archetipo: toccandola si aprono le sue liste
-const pillMazzo = (n) => { const p = el("span", { class: "pill arch", style: `--c:${coloreMazzo(n)}`, title: `Liste di ${n}` }, n); p.addEventListener("click", (e) => { e.stopPropagation(); apriArchetipo(n); }); return p; };
+const pillMazzo = (n) => { const ic = iconaArch(n); const p = el("span", { class: "pill arch" + (ic ? " conicona" : ""), style: `--c:${coloreMazzo(n)}`, title: `Liste di ${n}` }, ic, n); p.addEventListener("click", (e) => { e.stopPropagation(); apriArchetipo(n); }); return p; };
 const pillTester = (n) => el("span", { class: "pill", style: `--c:var(--${n.toLowerCase()}, #888)` }, n);
 const pct = (v) => Math.round(v * 100) + "%";
 const heat = (p) => { const t = Math.abs(p - .5) * 2; return p >= .5 ? `rgba(63,181,109,${.18 + .6 * t})` : `rgba(224,87,79,${.18 + .6 * t})`; };
 const fmtData = (s) => { const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[3]}/${m[2]}/${m[1]}`; return s; };
 
+let ultimiDati = null, archetipiCaricati = false;
 function render(registro, mazziRows) {
+  ultimiDati = [registro, mazziRows];
+  // le liste del deckbuilder arrivano dopo: quando ci sono, si ridisegna con colori e simboli degli archetipi
+  if (!archetipiCaricati) { archetipiCaricati = true; caricaListe().then((d) => { calcolaArchetipi(d); render(...ultimiDati); }).catch(() => {}); }
   const mazzi = mazziRows.map((r) => r.Mazzo).filter(Boolean);
   const M = registro
     .map((r, i) => ({ i, data: r.Data, m1: r["Mazzo 1"], p1: r["Pilota 1"], m2: r["Mazzo 2"], p2: r["Pilota 2"], v1: +r["Vinte 1"] || 0, v2: +r["Vinte 2"] || 0, com: r.Commento, carte: r["Carte chiave"] }))
@@ -256,10 +294,10 @@ function render(registro, mazziRows) {
 
   // matrice
   const t = el("table", { class: "hm" });
-  const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(m)} 80%, white)` }, m))));
+  const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(m)} 80%, white)` }, iconaArch(m), m))));
   const tbody = el("tbody");
   for (const a of mazzi) {
-    const th = el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(a)} 80%, white)`, title: `Liste di ${a}` }, a);
+    const th = el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(a)} 80%, white)`, title: `Liste di ${a}` }, iconaArch(a), a);
     th.addEventListener("click", () => apriArchetipo(a));
     const tr = el("tr", {}, th);
     for (const b of mazzi) {
@@ -358,7 +396,7 @@ function contaLista(l, perImg) {
 async function apriArchetipo(arch) {
   const box = document.getElementById("modal");
   const chiudi = () => { const b = el("button", { class: "modal-close", "aria-label": "Chiudi" }, "✕"); b.addEventListener("click", chiudiModal); return b; };
-  const testa = () => el("div", { class: "modal-head" }, el("span", { class: "pill", style: `--c:${coloreMazzo(arch)}` }, arch), chiudi());
+  const testa = () => { const ic = iconaArch(arch); return el("div", { class: "modal-head" }, el("span", { class: "pill" + (ic ? " conicona" : ""), style: `--c:${coloreMazzo(arch)}` }, ic, arch), chiudi()); };
   box.replaceChildren(testa(), el("p", { class: "sub" }, "Caricamento delle liste…"));
   document.getElementById("modal-bg").classList.add("open");
   let dati;
