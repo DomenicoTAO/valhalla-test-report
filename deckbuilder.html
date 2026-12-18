@@ -311,6 +311,16 @@
 </style>
 </head>
 <body>
+<script>
+// vista iniziale decisa subito dall'indirizzo, così durante il caricamento non si vede l'editor
+(function () {
+  var p = new URLSearchParams(location.search), c = document.body.classList;
+  if (p.has("modifica") || p.has("nuovo") || p.has("archetipo")) return;
+  if (p.has("proxy")) c.add("modo-proxy", "vedi-pagine");
+  else if (p.get("lista")) c.add("vista-mazzo");
+  else c.add("vista-liste");
+})();
+</script>
 <div class="wrap">
   <header>
     <h1>VALHALLA</h1>
@@ -394,7 +404,7 @@
     <div id="l-elenco"><div class="empty">Caricamento delle liste…</div></div>
   </section>
 
-  <section class="mazzo-pagina" id="pagina-mazzo"></section>
+  <section class="mazzo-pagina" id="pagina-mazzo"><div class="empty">Caricamento del mazzo…</div></section>
 </div>
 
 <button class="su" id="su-pagina" title="Torna in cima" aria-label="Torna in cima">↑</button>
