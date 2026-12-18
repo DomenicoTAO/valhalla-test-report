@@ -130,6 +130,19 @@
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap;
           background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 75%, white); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
   .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  /* finestre di conferma (al posto di quelle del browser) */
+  .dlg-bg { position: fixed; inset: 0; z-index: 85; background: rgba(5,8,14,.72); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .dlg-bg.open { display: flex; }
+  .dlg { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 14px; width: min(440px, 100%);
+         padding: 18px 18px 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: entra .14s ease-out; }
+  .dlg.pericolo { border-top-color: var(--bad); }
+  @keyframes entra { from { transform: translateY(8px) scale(.98); opacity: 0; } }
+  .dlg h3 { margin: 0 0 8px; font-family: Cinzel, serif; color: var(--gold); font-size: 18px; letter-spacing: .03em; }
+  .dlg.pericolo h3 { color: #f0a29d; }
+  .dlg .testo { color: var(--fg); font-size: 14px; white-space: pre-line; }
+  .dlg ul { margin: 8px 0 0; padding-left: 20px; color: #f0a29d; font-size: 14px; }
+  .dlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  button.rosso { background: linear-gradient(180deg, #e86a62, #b8423b); color: #fff; border-color: #b8423b; font-weight: 600; }
   .attesa { position: fixed; inset: 0; z-index: 90; background: rgba(5,8,14,.6); display: none; flex-direction: column; align-items: center; justify-content: center;
             gap: 14px; color: #f6e7b0; font-size: 15px; text-align: center; padding: 20px; cursor: wait; }
   .attesa.on { display: flex; }
@@ -320,6 +333,7 @@
 <div class="mbar" id="mbar"><span class="count" id="mconta">0/30</span><span class="sub" id="mnome">Nuovo mazzo</span><button class="primary" id="b-apri">Mazzo ▲</button></div>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
+<div class="dlg-bg" id="dlg-bg"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
 <div class="attesa" id="attesa" role="alert" aria-busy="true"><div class="rot"></div><div id="attesa-testo">Attendi…</div></div>
 
 <script>
@@ -616,8 +630,8 @@ function ingrandisci(c, soloLettura = false) {
     el("div", {}, pill(c.nome, c.colore), " ", el("span", { class: "sub" }, `${c.id} · ${cap(c.regno)}${c.semplice ? " · personaggio semplice" : ""}`)),
     soloLettura ? null : el("div", { style: "display:flex;gap:8px" }, el("button", { onclick: () => togli(c) }, "− Togli"), el("button", { class: "primary", onclick: () => aggiungi(c) }, "＋ Aggiungi"))), true);
 }
-function nuovo(chiedi = true) {
-  if (chiedi && modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return;
+async function nuovo(conferma = true) {
+  if (conferma && modificato && !(await perdiModifiche())) return;
   mazzo = new Map(); aperta = null; modificato = false;
   $("nome").value = ""; $("archetipo").value = ""; $("note").value = ""; stato(""); segnaURL("?nuovo"); ridisegna();
 }
@@ -635,6 +649,26 @@ function apriLista(nome) {
 }
 
 // ===== Server =====
+// finestra di conferma: restituisce una Promise<boolean> (Esc = annulla, Invio = conferma)
+let chiudiDlg = null;
+function chiedi({ titolo, testo, punti = [], dopo, ok = "Conferma", annulla = "Annulla", pericolo = false }) {
+  return new Promise((risolvi) => {
+    const fine = (v) => { $("dlg-bg").classList.remove("open"); chiudiDlg = null; risolvi(v); };
+    const bOk = el("button", { class: pericolo ? "rosso" : "primary", onclick: () => fine(true) }, ok);
+    $("dlg").className = "dlg" + (pericolo ? " pericolo" : "");
+    $("dlg").replaceChildren(el("h3", {}, titolo), testo ? el("div", { class: "testo" }, testo) : "",
+      punti.length ? el("ul", {}, ...punti.map((x) => el("li", {}, x))) : "",
+      dopo ? el("div", { class: "testo", style: "margin-top:10px" }, dopo) : "",
+      el("div", { class: "btns" }, el("button", { onclick: () => fine(false) }, annulla), bOk));
+    chiudiDlg = fine;
+    $("dlg-bg").classList.add("open"); bOk.focus();
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if (!chiudiDlg || inAttesa) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); chiudiDlg(false); }
+  else if (e.key === "Enter" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest(".dlg button"))) { e.preventDefault(); e.stopImmediatePropagation(); chiudiDlg(true); }
+}, true);
 // durante ogni operazione sul server: spinner e pagina bloccata
 let inAttesa = 0;
 function attesa(on, testo) {
@@ -660,16 +694,16 @@ function payload(nome) {
   return { name: nome, color: colore, vcm: colore, urls: carte.map((c) => thumb(c.png)), imgs: carte.map((c) => c.jpg),
            archetipo: $("archetipo").value, autore: $("autore").value, note: $("note").value.trim() };
 }
-function controllaPrimaDiSalvare(nome) {
+async function controllaPrimaDiSalvare(nome) {
   if (!nome) { toast("Dai un nome al mazzo."); $("nome").focus(); return false; }
   if (!voci().length) { toast("Il mazzo è vuoto."); return false; }
   const r = controllaMazzo(voci());
-  if (!r.valido && !confirm("Il mazzo non rispetta le regole:\n• " + r.righe.filter((x) => !x.ok).map((x) => x.t).join("\n• ") + "\n\nSalvarlo comunque?")) return false;
+  if (!r.valido && !(await chiedi({ titolo: "Il mazzo non rispetta le regole", testo: "Questi controlli non sono superati:", punti: r.righe.filter((x) => !x.ok).map((x) => x.t), dopo: "Vuoi salvarlo comunque?", ok: "Salva comunque" }))) return false;
   return true;
 }
 async function salva() {
   const nome = $("nome").value.trim();
-  if (!controllaPrimaDiSalvare(nome)) return;
+  if (!(await controllaPrimaDiSalvare(nome))) return;
   if (!aperta && LISTE[nome]) { toast("Esiste già una lista con questo nome."); return; }
   if (aperta && nome !== aperta && LISTE[nome]) { toast("Esiste già una lista con questo nome."); return; }
   const p = payload(nome);
@@ -686,7 +720,7 @@ async function salva() {
   } catch (e) { stato("Non sono riuscito a salvare: " + e.message, true); }
 }
 async function elimina() {
-  if (!aperta || !confirm(`Eliminare la lista "${aperta}"? Vale anche per l'app.`)) return;
+  if (!aperta || !(await confermaElimina(aperta))) return;
   stato("Eliminazione…");
   try { await chiama("DELETE", "/delete-list/" + encodeURIComponent(aperta)); delete LISTE[aperta]; toast("Lista eliminata"); nuovo(false); vista("liste"); }
   catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); }
@@ -772,8 +806,8 @@ function disegnaMazzoLettura(n) {
     persi.length ? el("div", { class: "persi", style: "color:#f0a29d;font-size:13px;margin-top:8px" }, `⚠ ${persi.length} ${persi.length === 1 ? "carta non è" : "carte non sono"} più nel foglio delle carte e non ${persi.length === 1 ? "viene mostrata" : "vengono mostrate"}.`) : "",
     ...(v.length ? gruppi.flatMap((x) => [el("div", { class: "ro-grp" }, x.titolo), el("div", { class: "ro-grid" }, ...x.carte.map(scheda))]) : [el("div", { class: "empty" }, "La lista è vuota.")]));
 }
-function modificaLista(n) {
-  if (!(aperta === n && modificato)) { if (!perdiModifiche()) return; apriLista(n); }
+async function modificaLista(n) {
+  if (!(aperta === n && modificato)) { if (!(await perdiModifiche())) return; apriLista(n); }
   vista("editor"); daLettura = n;
 }
 function riassunto(n) {
@@ -796,7 +830,7 @@ function disegnaListe() {
     ? `🗑 Hai eliminato "${eliminataInModifica}", ma nell'editor ci sono ancora le sue modifiche non salvate. Riprendile per salvarle come nuova lista, oppure scartale.`
     : `✏️ Hai un mazzo con modifiche non salvate${nomeBozza ? ` ("${nomeBozza}")` : ""}.`;
   $("l-bozza").replaceChildren(bozza ? el("div", { class: "bozza" }, el("span", {}, testoBozza),
-    el("button", { onclick: () => { if (confirm("Scartare le modifiche non salvate?")) { nuovo(false); eliminataInModifica = null; disegnaListe(); } } }, "Scarta"),
+    el("button", { onclick: async () => { if (await chiedi({ titolo: "Scartare le modifiche?", testo: "Le modifiche non salvate del mazzo andranno perse.", ok: "Scarta", pericolo: true })) { nuovo(false); eliminataInModifica = null; disegnaListe(); } } }, "Scarta"),
     el("button", { class: "primary", style: "margin-left:0", onclick: () => vista("editor") }, "Riprendi")) : "");
   $("l-conta").textContent = ok.length === nomi.length ? `${nomi.length} liste` : `${ok.length} di ${nomi.length} liste`;
   const confronto = {
@@ -837,11 +871,12 @@ function schedaLista(d, conArchetipo) {
       el("button", { onclick: ferma((b) => pdfLista(n, b)) }, "🖨️ PDF"),
       el("button", { class: "danger", onclick: ferma(() => eliminaLista(n)) }, "🗑 Elimina")));
 }
-const perdiModifiche = () => !(modificato && voci().length) || confirm("Il mazzo che stai costruendo ha modifiche non salvate, che andranno perse. Continuare?");
+const perdiModifiche = async () => !(modificato && voci().length) || chiedi({ titolo: "Modifiche non salvate", testo: "Il mazzo che stai costruendo ha modifiche non salvate, che andranno perse. Continuare?", ok: "Continua", pericolo: true });
+const confermaElimina = (n) => chiedi({ titolo: "Eliminare la lista?", testo: `La lista "${n}" verrà eliminata, anche dall'app. Non si può annullare.`, ok: "🗑 Elimina", pericolo: true });
 const apriDaPagina = (n) => vista("mazzo", { nome: n });
 // Duplica: nuovo mazzo senza nome, con le stesse carte e lo stesso archetipo, aperto da modificare (non salvato)
-function duplicaLista(n) {
-  if (!perdiModifiche()) return;
+async function duplicaLista(n) {
+  if (!(await perdiModifiche())) return;
   const l = LISTE[n], { m, persi } = daLista(l);
   mazzo = m; aperta = null; modificato = true;
   $("nome").value = ""; $("note").value = "";
@@ -859,7 +894,7 @@ async function pdfLista(n, btn) {
   try { await creaPDF(urls, n); } finally { btn.disabled = false; btn.textContent = t; }
 }
 async function eliminaLista(n) {
-  if (!confirm(`Eliminare la lista "${n}"? Vale anche per l'app.`)) return false;
+  if (!(await confermaElimina(n))) return false;
   stato("Eliminazione…");
   try {
     await chiama("DELETE", "/delete-list/" + encodeURIComponent(n)); delete LISTE[n];
@@ -908,11 +943,12 @@ function collega() {
   for (const id of ["archetipo", "autore", "note"]) $(id).addEventListener("input", () => { modificato = true; });
   $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
   $("b-salva").onclick = salva; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
-  $("b-svuota").onclick = () => { if (confirm("Togliere tutte le carte dal mazzo?")) { mazzo = new Map(); modificato = true; ridisegna(); } };
-  $("b-nuovo").onclick = () => { if (!perdiModifiche()) return; nuovo(false); if (vistaAttuale !== "editor") vista("editor"); else segnaURL("?nuovo"); };
+  $("b-svuota").onclick = async () => { if (await chiedi({ titolo: "Svuotare il mazzo?", testo: "Tutte le carte verranno tolte dal mazzo.", ok: "Svuota", pericolo: true })) { mazzo = new Map(); modificato = true; ridisegna(); } };
+  $("b-nuovo").onclick = async () => { if (!(await perdiModifiche())) return; nuovo(false); if (vistaAttuale !== "editor") vista("editor"); else segnaURL("?nuovo"); };
   $("b-liste").onclick = () => { if (vistaAttuale !== "liste") vista("liste"); };
   $("b-apri").onclick = () => { const d = $("deck"); d.classList.toggle("open"); $("b-apri").textContent = d.classList.contains("open") ? "Carte ▼" : "Mazzo ▲"; suPagina(); };
   $("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
+  $("dlg-bg").addEventListener("click", (e) => { if (e.target.id === "dlg-bg" && chiudiDlg) chiudiDlg(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModal(); });
   window.addEventListener("beforeunload", (e) => { if (modificato && voci().length) { e.preventDefault(); e.returnValue = ""; } });
   $("autore").replaceChildren(el("option", { value: "" }, "Autore…"), ...TESTER.map((t) => el("option", { value: t }, t)));
