@@ -76,7 +76,12 @@
   .tagalt { font-size: 10px; color: var(--gold); border: 1px solid var(--gold); border-radius: 4px; padding: 0 3px; margin-left: 4px; }
   .tagsem { font-size: 10px; color: var(--fg); border: 1px solid var(--muted); border-radius: 4px; padding: 0 3px; margin-left: 4px; }
   /* mazzo */
-  .deck { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .deck { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+  .deck-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 16px 8px; }
+  .deck-foot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); background: var(--panel); border-radius: 0 0 14px 14px; }
+  .deck-foot .actions { margin-top: 0; }
+  .deck-foot .stato { margin-top: 6px; min-height: 0; }
+  .deck-foot .stato:empty { display: none; }
   .deck .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .deck input, .deck select, .deck textarea { width: 100%; }
   .deck textarea { resize: vertical; min-height: 38px; margin-top: 8px; }
@@ -143,8 +148,12 @@
     .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .card .cap { font-size: 11px; }
     .deck { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 82vh; border-radius: 16px 16px 0 0; z-index: 40;
-            transform: translateY(105%); transition: transform .2s; padding-bottom: 80px; box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
+            transform: translateY(105%); transition: transform .2s; padding: 0 0 62px; box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
     .deck.open { transform: none; }
+    .deck-body { padding: 12px 12px 6px; }
+    .deck-foot { padding: 8px 12px 10px; border-radius: 0; }
+    .deck-foot .actions { gap: 6px; }
+    .deck-foot .actions button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
     .mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: #11151c; border-top: 1px solid var(--line);
             padding: 10px 14px; align-items: center; gap: 10px; }
     .mbar .count { font-size: 22px; }
@@ -183,6 +192,7 @@
     </section>
 
     <section class="deck" id="deck">
+     <div class="deck-body">
       <h2>Il mazzo</h2>
       <input id="nome" placeholder="Nome del mazzo" style="margin-top:10px">
       <div class="row2">
@@ -194,6 +204,8 @@
       <ul class="rules" id="regole"></ul>
       <div class="ordina" style="margin-bottom:6px"><span class="sub">Ordina per</span> <select id="ord-mazzo"></select><button id="dir-mazzo" class="dir" title="Inverti l'ordine">↓</button></div>
       <div class="dl" id="lista"></div>
+     </div>
+     <div class="deck-foot">
       <div class="actions">
         <button class="primary" id="b-salva">💾 Salva</button>
         <button id="b-duplica">⧉ Duplica</button>
@@ -202,6 +214,7 @@
         <button class="danger" id="b-elimina">🗑 Elimina</button>
       </div>
       <div class="stato" id="stato"></div>
+     </div>
     </section>
   </div>
 </div>
@@ -687,6 +700,16 @@ async function carica() {
   }
 }
 collega();
+// pannello del mazzo (computer): alto quanto lo spazio visibile, così la barra dei pulsanti resta sempre a vista
+function adattaMazzo() {
+  const d = $("deck");
+  if (matchMedia("(max-width: 900px)").matches) { d.style.maxHeight = ""; return; }
+  const top = Math.max(12, d.getBoundingClientRect().top);
+  d.style.maxHeight = Math.max(260, innerHeight - top - 12) + "px";
+}
+addEventListener("scroll", adattaMazzo, { passive: true });
+addEventListener("resize", adattaMazzo);
+adattaMazzo();
 window.VALHALLA_AVVIA = avvia;
 if (!window.VALHALLA_TEST) carica();
 </script>
