@@ -203,7 +203,6 @@
   .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .slot.vuoto { border: 1px dashed #3a4558; background: transparent; }
   .slot.vuoto::after { content: "+"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #3a4558; font-size: 20px; }
-  .slot .nm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; padding: 3px; color: var(--muted); }
   .slot.sel { outline: 3px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 12px rgba(216,180,90,.7); }
   body.sposta .slot:not(.sel):hover { outline: 2px dashed var(--gold); }
   .sel-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 8px;
@@ -916,7 +915,7 @@ function disegnaPagine() {
       p.every((x) => !x) ? el("button", { title: "Togli questa pagina vuota", onclick: () => { pagineProxy.splice(pi, 1); selProxy = null; disegnaPagine(); disegnaMazzo(); } }, "🗑 Togli pagina") : ""),
     el("div", { class: "pg-grid" }, ...p.map((id, j) => { const c = id && PER_ID.get(id);
       return el("button", { class: "slot" + (c ? "" : " vuoto") + (selProxy && selProxy.pi === pi && selProxy.j === j ? " sel" : ""), title: c ? `${c.nome} (${c.id})` : "Spazio vuoto", onclick: () => toccaSlot(pi, j) },
-        c ? el("span", { class: "nm" }, c.nome) : "", c ? el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 200), onerror: (e) => e.target.remove() }) : ""); }))));
+        c ? el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 200), onerror: (e) => e.target.remove() }) : ""); }))));
   box.replaceChildren(barra,
     el("div", { class: "pg-az" },
       el("button", { onclick: () => { pagineProxy.push(nuovaPagina()); disegnaPagine(); disegnaMazzo(); } }, "＋ Pagina"),
