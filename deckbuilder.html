@@ -177,9 +177,10 @@
   .ro-card .img { position: relative; aspect-ratio: 63 / 88; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--c) 30%, #1d2430); }
   .ro-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ro-card .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; font-family: Cinzel, serif; font-size: 12px; }
-  .ro-card .qt { position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; border-radius: 15px; background: var(--gold); color: #1a1406; font-weight: 700;
-                 display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); font-size: 14px; padding: 0 6px; }
-  .ro-card .cap { font-size: 12px; margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; color: var(--muted); }
+  .ro-card .qt { flex: 0 0 auto; min-width: 26px; height: 20px; border-radius: 10px; background: var(--gold); color: #1a1406; font-weight: 700;
+                 display: inline-flex; align-items: center; justify-content: center; font-size: 12px; padding: 0 6px; }
+  .ro-card .cap { font-size: 12px; margin-top: 5px; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .ro-card .cap b { flex: 1 1 auto; min-width: 0; }
   .ro-card .cap b { color: var(--fg); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.attivo { border-color: var(--gold); color: var(--gold); }
   .lhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -745,15 +746,17 @@ function disegnaMazzoLettura(n) {
     const g = perRegno.get(k); g.carte.push({ c, q });
     if (c.vcm) g.vcm += q; else { g.tot += q; g.i = Math.min(g.i, c.i); }
   }
-  const gruppi = [...perRegno.values()].sort((a, b) => (a.k === "~TOKEN") - (b.k === "~TOKEN") || a.i - b.i);
+  // regni dal più numeroso; a parità, ordine del foglio; token sempre in fondo. Valhalla Calling Me in cima al suo regno
+  const gruppi = [...perRegno.values()].sort((a, b) => (a.k === "~TOKEN") - (b.k === "~TOKEN") || b.tot - a.tot || a.i - b.i);
   for (const g of gruppi) {
-    g.carte.sort((a, b) => a.c.vcm - b.c.vcm || a.c.i - b.c.i);
+    g.carte.sort((a, b) => b.c.vcm - a.c.vcm || a.c.i - b.c.i);
     g.titolo = g.k === "~TOKEN" ? `Token (${g.tot}, non contano nelle 30)` : `${g.k === "~" ? "Senza regno" : cap(g.k)} (${g.tot})` + (g.vcm ? " + Valhalla Calling Me" : "");
   }
   const scheda = ({ c, q }) => el("div", { class: "ro-card", title: `${c.nome} (${c.id})`, onclick: () => ingrandisci(c, true) },
     el("div", { class: "img", style: `--c:${varColore(c.colore)}` },
-      el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 300), onerror: (e) => e.target.remove() }), el("span", { class: "qt" }, "×" + q)),
-    el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id)));
+      el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 300), onerror: (e) => e.target.remove() })),
+    // quantità sotto la carta, per non coprire le icone negli angoli
+    el("div", { class: "cap" }, el("span", { class: "qt" }, "×" + q), el("b", {}, c.nome), el("span", {}, c.id)));
   box.replaceChildren(
     el("div", { class: "ro-top" }, el("button", { onclick: () => vista("liste") }, "← Liste"), el("h2", {}, n)),
     el("div", { class: "ro-meta" }, pill(l.color === "INCOLORE" ? "Senza colore" : cap(l.color || "?"), l.color),
