@@ -149,9 +149,31 @@
   .err { color: var(--bad); }
   .layout > *, .grid > * { min-width: 0; }
   /* pagina Liste salvate */
-  .liste-pagina { display: none; }
-  body.vista-liste .liste-pagina { display: block; }
-  body.vista-liste .layout, body.vista-liste .mbar { display: none !important; }
+  .liste-pagina, .mazzo-pagina { display: none; }
+  body.vista-liste .liste-pagina, body.vista-mazzo .mazzo-pagina { display: block; }
+  body.vista-liste .layout, body.vista-liste .mbar, body.vista-mazzo .layout, body.vista-mazzo .mbar { display: none !important; }
+  .bozza { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; border: 1px dashed var(--gold);
+           border-radius: 12px; color: #f6e7b0; font-size: 14px; }
+  .bozza button { margin-left: auto; }
+  /* mazzo in sola lettura */
+  .ro-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ro-top h2 { font-size: 22px; }
+  .ro-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .ro-az { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+  #stato-mazzo:empty { display: none; }
+  .ro-note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: var(--panel2); border-radius: 0 8px 8px 0; font-size: 14px; white-space: pre-wrap; }
+  .ro-stato { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+  .ro-stato .rules { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .ro-grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; }
+  .ro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  .ro-card { cursor: zoom-in; }
+  .ro-card .img { position: relative; aspect-ratio: 63 / 88; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--c) 30%, #1d2430); }
+  .ro-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ro-card .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; font-family: Cinzel, serif; font-size: 12px; }
+  .ro-card .qt { position: absolute; top: 6px; right: 6px; min-width: 30px; height: 30px; border-radius: 15px; background: var(--gold); color: #1a1406; font-weight: 700;
+                 display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); font-size: 14px; padding: 0 6px; }
+  .ro-card .cap { font-size: 12px; margin-top: 4px; display: flex; justify-content: space-between; gap: 6px; color: var(--muted); }
+  .ro-card .cap b { color: var(--fg); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button.attivo { border-color: var(--gold); color: var(--gold); }
   .lhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .lhead .stato { margin: 0 0 0 auto; }
@@ -192,6 +214,9 @@
     .lc { grid-template-columns: 1fr auto; gap: 8px 10px; padding: 10px; }
     .lc-az { grid-column: 1 / -1; justify-content: flex-start; }
     .lhead .stato { margin-left: 0; width: 100%; }
+    .ro-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ro-card .cap { font-size: 11px; }
+    .ro-top h2 { font-size: 19px; }
     .deck { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 82vh; border-radius: 16px 16px 0 0; z-index: 40;
             transform: translateY(105%); transition: transform .2s; padding: 0 0 62px; box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
     .deck.open { transform: none; }
@@ -276,8 +301,11 @@
       <select id="l-stato"><option value="">Complete e incomplete</option><option value="ok">Solo valide (30 carte, regole ok)</option><option value="ko">Solo da completare</option></select>
       <span class="ordina"><span class="sub">Ordina per</span> <select id="l-ord"></select><button id="l-dir" class="dir" title="Inverti l'ordine">↓</button></span>
     </div>
+    <div id="l-bozza"></div>
     <div id="l-elenco"><div class="empty">Caricamento delle liste…</div></div>
   </section>
+
+  <section class="mazzo-pagina" id="pagina-mazzo"></section>
 </div>
 
 <button class="su" id="su-pagina" title="Torna in cima" aria-label="Torna in cima">↑</button>
@@ -399,9 +427,9 @@ function parseCSV(text) {
 }
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
-function stato(msg, err) { for (const id of ["stato", "stato-liste"]) { const s = $(id); if (s) { s.textContent = msg || ""; s.className = "stato" + (err ? " err" : ""); } } }
+function stato(msg, err) { for (const id of { editor: ["stato"], liste: ["stato-liste"], mazzo: ["stato-mazzo"] }[vistaAttuale] || ["stato"]) { const s = $(id); if (s) { s.textContent = msg || ""; s.className = "stato" + (err ? " err" : ""); } } }
 // cambia l'indirizzo senza nuova voce nella cronologia (solo nella vista del deckbuilder)
-const segnaURL = (url) => { if (!document.body.classList.contains("vista-liste")) history.replaceState(null, "", url); };
+const segnaURL = (url) => { if (vistaAttuale === "editor") history.replaceState(null, "", url); };
 
 // ===== Dati =====
 function preparaCarte(righe, sezioni = []) {
@@ -566,7 +594,7 @@ function aggiungi(c) {
   mazzo.set(c.id, (mazzo.get(c.id) || 0) + 1); modificato = true; ridisegna();
 }
 function togli(c) { const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); modificato = true; ridisegna(); }
-function ingrandisci(c) {
+function ingrandisci(c, soloLettura = false) {
   // subito la miniatura già scaricata (ingrandita), poi la versione grande appena Drive la prepara
   const img = el("img", { class: "zoomimg", src: thumb(c.png, 300), alt: c.nome, style: "width:min(420px,90vw);aspect-ratio:63/88;object-fit:cover;background:var(--panel2)" });
   const nota = el("div", { class: "sub" }, "Carico l'immagine grande…");
@@ -577,12 +605,12 @@ function ingrandisci(c) {
   apriModal(el("div", { style: "display:flex;flex-direction:column;align-items:center;gap:10px" },
     img, nota,
     el("div", {}, pill(c.nome, c.colore), " ", el("span", { class: "sub" }, `${c.id} · ${cap(c.regno)}${c.semplice ? " · personaggio semplice" : ""}`)),
-    el("div", { style: "display:flex;gap:8px" }, el("button", { onclick: () => togli(c) }, "− Togli"), el("button", { class: "primary", onclick: () => aggiungi(c) }, "＋ Aggiungi"))), true);
+    soloLettura ? null : el("div", { style: "display:flex;gap:8px" }, el("button", { onclick: () => togli(c) }, "− Togli"), el("button", { class: "primary", onclick: () => aggiungi(c) }, "＋ Aggiungi"))), true);
 }
 function nuovo(chiedi = true) {
   if (chiedi && modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return;
   mazzo = new Map(); aperta = null; modificato = false;
-  $("nome").value = ""; $("archetipo").value = ""; $("note").value = ""; stato(""); segnaURL(location.pathname); ridisegna();
+  $("nome").value = ""; $("archetipo").value = ""; $("note").value = ""; stato(""); segnaURL("?nuovo"); ridisegna();
 }
 function apriLista(nome) {
   const l = LISTE[nome]; if (!l) { toast("Lista non trovata."); return; }
@@ -593,7 +621,7 @@ function apriLista(nome) {
   $("autore").value = TESTER.includes(l.autore) ? l.autore : "";
   $("note").value = l.note || "";
   stato(persi.length ? `Attenzione: ${persi.length} carte della lista non sono più nel foglio delle carte.` : (l.data ? `Ultimo salvataggio dal sito: ${l.data.split("-").reverse().join("/")}` : ""), persi.length);
-  segnaURL("?lista=" + encodeURIComponent(nome));
+  segnaURL("?modifica=" + encodeURIComponent(nome));
   chiudiModal(); ridisegna();
 }
 
@@ -631,14 +659,14 @@ async function salva() {
     if (aperta) { await chiama("PUT", "/update-list", { ...p, original_name: aperta }); if (nome !== aperta) delete LISTE[aperta]; }
     else await chiama("POST", "/save-list", p);
     LISTE[nome] = { color: p.color, vcm: p.vcm, urls: p.urls, imgs: p.imgs, archetipo: p.archetipo || undefined, autore: p.autore || undefined, note: p.note || undefined, data: new Date().toISOString().slice(0, 10) };
-    aperta = nome; modificato = false; history.replaceState(null, "", "?lista=" + encodeURIComponent(nome));
+    aperta = nome; modificato = false; segnaURL("?modifica=" + encodeURIComponent(nome));
     stato("Salvato ✓"); toast("Mazzo salvato"); disegnaMazzo();
   } catch (e) { stato("Non sono riuscito a salvare: " + e.message, true); }
 }
 async function elimina() {
   if (!aperta || !confirm(`Eliminare la lista "${aperta}"? Vale anche per l'app.`)) return;
   stato("Eliminazione…");
-  try { await chiama("DELETE", "/delete-list/" + encodeURIComponent(aperta)); delete LISTE[aperta]; toast("Lista eliminata"); nuovo(false); }
+  try { await chiama("DELETE", "/delete-list/" + encodeURIComponent(aperta)); delete LISTE[aperta]; toast("Lista eliminata"); nuovo(false); vista("liste"); }
   catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); }
 }
 async function creaPDF(urls, nome) {
@@ -655,14 +683,67 @@ const pdf = () => creaPDF(payload("").urls, $("nome").value.trim());
 // ===== Pagina Liste salvate =====
 const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "" };
 const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore", carte: "Numero di carte" };
-function vista(v, push = true) {
-  const liste = v === "liste";
-  document.body.classList.toggle("vista-liste", liste);
-  $("b-liste").textContent = liste ? "🃏 Torna al mazzo" : "📚 Liste salvate";
-  $("b-liste").classList.toggle("attivo", liste);
-  if (liste) { $("deck").classList.remove("open"); $("b-apri").textContent = "Mazzo ▲"; disegnaListe(); }
-  if (push) history.pushState(null, "", liste ? "?vista=liste" : aperta ? "?lista=" + encodeURIComponent(aperta) : location.pathname);
+// tre viste: "liste" (pagina principale), "mazzo" (una lista in sola lettura), "editor" (costruzione/modifica)
+let vistaAttuale = "editor", listaVista = null;
+function urlVista(v) {
+  if (v === "liste") return location.pathname;
+  if (v === "mazzo") return "?lista=" + encodeURIComponent(listaVista);
+  return aperta ? "?modifica=" + encodeURIComponent(aperta) : "?nuovo";
+}
+function vista(v, { push = true, nome } = {}) {
+  vistaAttuale = v;
+  if (nome) listaVista = nome;
+  document.body.classList.toggle("vista-liste", v === "liste");
+  document.body.classList.toggle("vista-mazzo", v === "mazzo");
+  $("b-liste").classList.toggle("attivo", v === "liste");
+  if (v !== "editor") { $("deck").classList.remove("open"); $("b-apri").textContent = "Mazzo ▲"; }
+  $("stato-liste").textContent = "";
+  if (v === "liste") disegnaListe();
+  if (v === "mazzo") disegnaMazzoLettura(listaVista);
+  if (push) history.pushState(null, "", urlVista(v));
   scrollTo(0, 0); adattaMazzo(); suPagina();
+}
+// legge l'indirizzo e mostra la vista giusta (avvio e tasto Indietro)
+function instrada(push = false) {
+  const par = new URLSearchParams(location.search), l = par.get("lista"), mod = par.get("modifica");
+  if (mod && LISTE[mod]) { if (aperta !== mod) apriLista(mod); vista("editor", { push }); }
+  else if (l && LISTE[l]) vista("mazzo", { push, nome: l });
+  else if (par.has("nuovo") || par.has("archetipo")) vista("editor", { push });
+  else { if (push === false && (l || mod) && Object.keys(LISTE).length) toast("Lista non trovata."); vista("liste", { push }); if (!push) history.replaceState(null, "", location.pathname); }
+}
+function disegnaMazzoLettura(n) {
+  const box = $("pagina-mazzo");
+  if (!LISTE[n]) { box.replaceChildren(el("div", { class: "empty" }, "Lista non trovata.")); return; }
+  const { l, v, r, persi } = riassunto(n);
+  const righeRegole = r.righe.map((x) => el("li", { class: x.ok ? "good" : "bad" }, x.t));
+  const gruppi = []; let g = null;
+  for (const { carta: c, n: q } of v) {
+    const k = c.vcm ? "Valhalla Calling Me (non conta nelle 30)" : c.token ? "Token (non contano nelle 30)" : c.colore === "INCOLORE" ? "Senza colore" : cap(c.colore);
+    if (!g || g.k !== k) { g = { k, carte: [], tot: 0 }; gruppi.push(g); }
+    g.carte.push({ c, q }); g.tot += q;
+  }
+  const scheda = ({ c, q }) => el("div", { class: "ro-card", title: `${c.nome} (${c.id})`, onclick: () => ingrandisci(c, true) },
+    el("div", { class: "img", style: `--c:${varColore(c.colore)}` }, el("div", { class: "ph" }, c.nome),
+      el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 300), onerror: (e) => e.target.remove() }), el("span", { class: "qt" }, "×" + q)),
+    el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id)));
+  box.replaceChildren(
+    el("div", { class: "ro-top" }, el("button", { onclick: () => vista("liste") }, "← Liste"), el("h2", {}, n)),
+    el("div", { class: "ro-meta" }, pill(l.color === "INCOLORE" ? "Senza colore" : cap(l.color || "?"), l.color),
+      ...[l.archetipo, l.autore ? "di " + l.autore : "", l.data ? "salvata il " + l.data.split("-").reverse().join("/") : ""].filter(Boolean).map((x, i) => el("span", {}, (i ? "· " : "") + x))),
+    el("div", { class: "ro-az" },
+      el("button", { class: "primary", onclick: () => modificaLista(n) }, "✏️ Modifica"),
+      el("button", { onclick: () => duplicaLista(n) }, "⧉ Duplica"),
+      el("button", { onclick: (e) => pdfLista(n, e.currentTarget) }, "🖨️ PDF"),
+      el("button", { class: "danger", onclick: async () => { if (await eliminaLista(n)) vista("liste"); } }, "🗑 Elimina")),
+    el("div", { class: "stato", id: "stato-mazzo", style: "margin-top:0" }),
+    l.note ? el("div", { class: "ro-note" }, l.note) : "",
+    el("div", { class: "ro-stato" }, el("span", { class: "count" + (r.valido ? " ok" : "") }, `${r.tot}/${REGOLE.carte}` + (r.vcm ? " + VCM" : "") + (r.token ? ` + ${r.token} token` : "")), el("ul", { class: "rules" }, ...righeRegole)),
+    persi.length ? el("div", { class: "persi", style: "color:#f0a29d;font-size:13px;margin-top:8px" }, `⚠ ${persi.length} ${persi.length === 1 ? "carta non è" : "carte non sono"} più nel foglio delle carte e non ${persi.length === 1 ? "viene mostrata" : "vengono mostrate"}.`) : "",
+    ...(v.length ? gruppi.flatMap((x) => [el("div", { class: "ro-grp" }, `${x.k} (${x.tot})`), el("div", { class: "ro-grid" }, ...x.carte.map(scheda))]) : [el("div", { class: "empty" }, "La lista è vuota.")]));
+}
+function modificaLista(n) {
+  if (!(aperta === n && modificato)) { if (!perdiModifiche()) return; apriLista(n); }
+  vista("editor");
 }
 function riassunto(n) {
   const l = LISTE[n], { m, persi } = daLista(l), v = vociDa(m);
@@ -677,6 +758,9 @@ function disegnaListe() {
     && (!f.archetipo || (f.archetipo === "-" ? !d.l.archetipo : d.l.archetipo === f.archetipo))
     && (!f.autore || (f.autore === "-" ? !d.l.autore : d.l.autore === f.autore))
     && (!tc || d.trovate.length) && (!f.stato || (f.stato === "ok") === d.r.valido));
+  const bozza = modificato && voci().length;
+  $("l-bozza").replaceChildren(bozza ? el("div", { class: "bozza" }, `✏️ Hai un mazzo con modifiche non salvate${$("nome").value.trim() ? ` ("${$("nome").value.trim()}")` : ""}.`,
+    el("button", { class: "primary", onclick: () => vista("editor") }, "Riprendi")) : "");
   $("l-conta").textContent = ok.length === nomi.length ? `${nomi.length} liste` : `${ok.length} di ${nomi.length} liste`;
   const confronto = {
     nome: (a, b) => a.n.localeCompare(b.n),
@@ -703,7 +787,7 @@ function schedaLista(d, conArchetipo) {
   const meta = [conArchetipo ? l.archetipo : "", l.autore, l.data ? l.data.split("-").reverse().join("/") : ""].filter(Boolean).join(" · ");
   const ferma = (fn) => (e) => { e.stopPropagation(); fn(e.currentTarget); };
   return el("div", { class: "lc" },
-    el("div", { class: "lc-info", title: "Apri e modifica", onclick: () => apriDaPagina(n) },
+    el("div", { class: "lc-info", title: "Apri", onclick: () => apriDaPagina(n) },
       el("div", { class: "lc-top" }, pill(l.color === "INCOLORE" ? "Senza colore" : cap(l.color || "?"), l.color), el("span", { class: "ln" }, n)),
       meta ? el("div", { class: "meta" }, meta) : null,
       l.note ? el("div", { class: "lc-note", title: l.note }, l.note) : null,
@@ -711,13 +795,13 @@ function schedaLista(d, conArchetipo) {
       d.persi.length ? el("div", { class: "persi" }, `⚠ ${d.persi.length} ${d.persi.length === 1 ? "carta non è" : "carte non sono"} più nel foglio delle carte`) : null),
     el("span", { class: "lc-n" + (r.valido ? " ok" : ""), title: r.righe.map((x) => (x.ok ? "✓ " : "✕ ") + x.t).join("\n") }, `${r.tot}/${REGOLE.carte}`),
     el("div", { class: "lc-az" },
-      el("button", { onclick: ferma(() => apriDaPagina(n)) }, "✏️ Apri"),
+      el("button", { onclick: ferma(() => apriDaPagina(n)) }, "👁 Apri"),
       el("button", { onclick: ferma(() => duplicaLista(n)) }, "⧉ Duplica"),
       el("button", { onclick: ferma((b) => pdfLista(n, b)) }, "🖨️ PDF"),
       el("button", { class: "danger", onclick: ferma(() => eliminaLista(n)) }, "🗑 Elimina")));
 }
 const perdiModifiche = () => !(modificato && voci().length) || confirm("Il mazzo che stai costruendo ha modifiche non salvate, che andranno perse. Continuare?");
-function apriDaPagina(n) { if (!perdiModifiche()) return; apriLista(n); vista("editor"); }
+const apriDaPagina = (n) => vista("mazzo", { nome: n });
 // Duplica: nuovo mazzo senza nome, con le stesse carte e lo stesso archetipo, aperto da modificare (non salvato)
 function duplicaLista(n) {
   if (!perdiModifiche()) return;
@@ -738,13 +822,13 @@ async function pdfLista(n, btn) {
   try { await creaPDF(urls, n); } finally { btn.disabled = false; btn.textContent = t; }
 }
 async function eliminaLista(n) {
-  if (!confirm(`Eliminare la lista "${n}"? Vale anche per l'app.`)) return;
+  if (!confirm(`Eliminare la lista "${n}"? Vale anche per l'app.`)) return false;
   stato("Eliminazione…");
   try {
     await chiama("DELETE", "/delete-list/" + encodeURIComponent(n)); delete LISTE[n];
     if (aperta === n) { aperta = null; modificato = true; disegnaMazzo(); }
-    stato(""); toast(`Lista "${n}" eliminata`); disegnaListe();
-  } catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); }
+    stato(""); toast(`Lista "${n}" eliminata`); disegnaListe(); return true;
+  } catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); return false; }
 }
 function collegaListe() {
   $("l-colore").replaceChildren(el("option", { value: "" }, "Tutti i colori"), ...COLORI.map((c) => el("option", { value: c }, c === "INCOLORE" ? "Senza colore" : cap(c))));
@@ -756,7 +840,7 @@ function collegaListe() {
   for (const [id, k] of [["l-colore", "colore"], ["l-archetipo", "archetipo"], ["l-autore", "autore"], ["l-stato", "stato"]]) $(id).addEventListener("change", (e) => { filtroListe[k] = e.target.value; disegnaListe(); });
   $("l-ord").addEventListener("change", (e) => { ord.liste.k = e.target.value; salvaOrd(); disegnaListe(); });
   $("l-dir").addEventListener("click", () => { ord.liste.inv = !ord.liste.inv; $("l-dir").textContent = ord.liste.inv ? "↑" : "↓"; salvaOrd(); disegnaListe(); });
-  addEventListener("popstate", () => vista(new URLSearchParams(location.search).get("vista") === "liste" ? "liste" : "editor", false));
+  addEventListener("popstate", () => instrada(false));
 }
 function apriModal(contenuto, chiudiSopra) {
   const m = $("modal");
@@ -785,8 +869,8 @@ function collega() {
   $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
   $("b-salva").onclick = salva; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
   $("b-svuota").onclick = () => { if (confirm("Togliere tutte le carte dal mazzo?")) { mazzo = new Map(); modificato = true; ridisegna(); } };
-  $("b-nuovo").onclick = () => { if (document.body.classList.contains("vista-liste")) { if (!perdiModifiche()) return; nuovo(false); vista("editor"); } else nuovo(); };
-  $("b-liste").onclick = () => vista(document.body.classList.contains("vista-liste") ? "editor" : "liste");
+  $("b-nuovo").onclick = () => { if (!perdiModifiche()) return; nuovo(false); if (vistaAttuale !== "editor") vista("editor"); else segnaURL("?nuovo"); };
+  $("b-liste").onclick = () => { if (vistaAttuale !== "liste") vista("liste"); };
   $("b-apri").onclick = () => { const d = $("deck"); d.classList.toggle("open"); $("b-apri").textContent = d.classList.contains("open") ? "Carte ▼" : "Mazzo ▲"; suPagina(); };
   $("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModal(); });
@@ -798,10 +882,9 @@ function collega() {
 function salvaOrd() { try { localStorage.setItem("vh-ordina", JSON.stringify(ord)); } catch (e) {} }
 function avvia(righeCarte, righeMazzi, liste, sezioni) {
   preparaCarte(righeCarte, sezioni); preparaArchetipi(righeMazzi); LISTE = liste || {};
-  const par = new URLSearchParams(location.search), q = par.get("lista"), arch = par.get("archetipo");
-  if (q && LISTE[q]) apriLista(q);
-  else { if (arch && ARCHETIPI.includes(arch)) $("archetipo").value = arch; ridisegna(); }
-  if (par.get("vista") === "liste") vista("liste", false);
+  const arch = new URLSearchParams(location.search).get("archetipo");
+  if (arch && ARCHETIPI.includes(arch)) $("archetipo").value = arch;
+  ridisegna(); instrada(false);
 }
 async function caricaListe() {
   try { const r = await fetch(LISTE_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }); if (r.ok) return await r.json(); } catch (e) {}
