@@ -839,12 +839,18 @@ async function elimina() {
 }
 async function creaPDF(urls, nome) {
   if (!urls.length) return;
+  // la scheda si apre subito, durante il clic (altrimenti il browser la blocca come pop-up), poi riceve il PDF
+  let w = null;
+  try { w = window.open("", "_blank"); } catch (e) {}
+  if (w) { try { w.document.title = "Preparo il PDF…"; w.document.body.style.cssText = "background:#0f1218;color:#d8b45a;font:16px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"; w.document.body.textContent = "Preparo il PDF…"; } catch (e) {} }
   stato("Preparo il PDF…");
   try {
     const b = await chiama("POST", "/generate-pdf", { image_urls: urls }, "blob");
-    const a = el("a", { href: URL.createObjectURL(b), download: (nome || "mazzo") + ".pdf" }); document.body.append(a); a.click(); a.remove();
-    stato("PDF pronto ✓");
-  } catch (e) { stato("Non sono riuscito a creare il PDF: " + e.message, true); }
+    const url = URL.createObjectURL(new File([b], (nome || "mazzo") + ".pdf", { type: "application/pdf" }));
+    if (w && !w.closed) { w.location.href = url; stato("PDF aperto in una nuova scheda ✓"); }
+    else { const a = el("a", { href: url, download: (nome || "mazzo") + ".pdf" }); document.body.append(a); a.click(); a.remove(); stato("PDF scaricato ✓ (il browser ha bloccato la nuova scheda)"); }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { if (w && !w.closed) w.close(); stato("Non sono riuscito a creare il PDF: " + e.message, true); }
 }
 // spazio vuoto nel PDF: carta bianca (scelta di Dome), pubblicata con il sito
 const VUOTO = "https://domenicotao.github.io/valhalla-test-report/icone/carta_bianca.png";
