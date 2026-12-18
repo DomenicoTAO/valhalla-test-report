@@ -28,6 +28,7 @@
   .su.on { opacity: .92; pointer-events: auto; }
   .su:hover { opacity: 1; }
   .deck-su { margin-left: auto; width: 36px; height: 36px; font-size: 17px; box-shadow: none; }
+  .deck-su:not(.on) { display: none; }
   h1 { font-family: Cinzel, serif; font-weight: 800; letter-spacing: .06em; font-size: clamp(24px, 4vw, 36px); margin: 0;
        background: linear-gradient(180deg, #f6e7b0, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .tag { color: var(--muted); font-family: Cinzel, serif; letter-spacing: .05em; }
@@ -147,6 +148,34 @@
   .stat { color: var(--gold); font-weight: 600; margin-left: 4px; }
   .err { color: var(--bad); }
   .layout > *, .grid > * { min-width: 0; }
+  /* pagina Liste salvate */
+  .liste-pagina { display: none; }
+  body.vista-liste .liste-pagina { display: block; }
+  body.vista-liste .layout, body.vista-liste .mbar { display: none !important; }
+  button.attivo { border-color: var(--gold); color: var(--gold); }
+  .lhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .lhead .stato { margin: 0 0 0 auto; }
+  .lhead .stato:empty { display: none; }
+  .lfiltri { display: grid; grid-template-columns: 2fr 1fr 1.4fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .lfiltri2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .lfiltri2 .search { flex: 1 1 220px; }
+  .lgrp { color: var(--gold); font-family: Cinzel, serif; font-size: 14px; letter-spacing: .05em; margin: 18px 0 6px; }
+  .lgrp small { color: var(--muted); font-family: Inter; font-size: 12px; }
+  .lc { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 11px 12px; border: 1px solid var(--line);
+        border-radius: 12px; background: var(--panel2); margin-bottom: 8px; }
+  .lc:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+  .lc-info { min-width: 0; cursor: pointer; }
+  .lc-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .lc .ln { font-weight: 600; font-size: 15px; }
+  .lc-info:hover .ln { color: var(--gold); }
+  .lc .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .lc .lc-note { color: var(--muted); font-size: 12px; font-style: italic; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lc .trovate { color: var(--gold); font-size: 12px; margin-top: 3px; }
+  .lc .persi { color: #f0a29d; font-size: 12px; margin-top: 3px; }
+  .lc-n { font-family: Cinzel, serif; font-weight: 800; font-size: 18px; color: #f0a29d; white-space: nowrap; }
+  .lc-n.ok { color: var(--ok); }
+  .lc-az { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .lc-az button { padding: 6px 10px; font-size: 13px; }
   @media (max-width: 900px) {
     .layout { grid-template-columns: 1fr; }
     .wrap { padding: 16px 10px 90px; }
@@ -158,6 +187,11 @@
     .filters select { flex: 1 1 140px; }
     .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .card .cap { font-size: 11px; }
+    .lfiltri { grid-template-columns: 1fr 1fr; }
+    .lfiltri .search { grid-column: 1 / -1; }
+    .lc { grid-template-columns: 1fr auto; gap: 8px 10px; padding: 10px; }
+    .lc-az { grid-column: 1 / -1; justify-content: flex-start; }
+    .lhead .stato { margin-left: 0; width: 100%; }
     .deck { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 82vh; border-radius: 16px 16px 0 0; z-index: 40;
             transform: translateY(105%); transition: transform .2s; padding: 0 0 62px; box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
     .deck.open { transform: none; }
@@ -219,7 +253,6 @@
      <div class="deck-foot">
       <div class="actions">
         <button class="primary" id="b-salva">💾 Salva</button>
-        <button id="b-duplica">⧉ Duplica</button>
         <button id="b-pdf">🖨️ PDF</button>
         <button id="b-svuota">Svuota</button>
         <button class="danger" id="b-elimina">🗑 Elimina</button>
@@ -229,6 +262,22 @@
      </div>
     </section>
   </div>
+
+  <section class="liste-pagina" id="pagina-liste">
+    <div class="lhead"><h2>Liste salvate</h2><span class="sub" id="l-conta"></span><div class="stato" id="stato-liste"></div></div>
+    <div class="lfiltri">
+      <input class="search" id="l-cerca" type="search" placeholder="Cerca per nome, archetipo o note…">
+      <select id="l-colore"><option value="">Tutti i colori</option></select>
+      <select id="l-archetipo"><option value="">Tutti gli archetipi</option></select>
+      <select id="l-autore"><option value="">Tutti gli autori</option></select>
+    </div>
+    <div class="lfiltri2">
+      <input class="search" id="l-carta" type="search" placeholder="Contiene la carta… (nome o codice)">
+      <select id="l-stato"><option value="">Complete e incomplete</option><option value="ok">Solo valide (30 carte, regole ok)</option><option value="ko">Solo da completare</option></select>
+      <span class="ordina"><span class="sub">Ordina per</span> <select id="l-ord"></select><button id="l-dir" class="dir" title="Inverti l'ordine">↓</button></span>
+    </div>
+    <div id="l-elenco"><div class="empty">Caricamento delle liste…</div></div>
+  </section>
 </div>
 
 <button class="su" id="su-pagina" title="Torna in cima" aria-label="Torna in cima">↑</button>
@@ -350,7 +399,9 @@ function parseCSV(text) {
 }
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
-function stato(msg, err) { const s = $("stato"); s.textContent = msg || ""; s.className = "stato" + (err ? " err" : ""); }
+function stato(msg, err) { for (const id of ["stato", "stato-liste"]) { const s = $(id); if (s) { s.textContent = msg || ""; s.className = "stato" + (err ? " err" : ""); } } }
+// cambia l'indirizzo senza nuova voce nella cronologia (solo nella vista del deckbuilder)
+const segnaURL = (url) => { if (!document.body.classList.contains("vista-liste")) history.replaceState(null, "", url); };
 
 // ===== Dati =====
 function preparaCarte(righe, sezioni = []) {
@@ -389,6 +440,7 @@ function preparaCarte(righe, sezioni = []) {
 function preparaArchetipi(righe) {
   ARCHETIPI = righe.map((r) => r.Mazzo).filter(Boolean);
   $("archetipo").replaceChildren(el("option", { value: "" }, "Archetipo…"), ...ARCHETIPI.map((a) => el("option", { value: a }, a)));
+  $("l-archetipo").replaceChildren(el("option", { value: "" }, "Tutti gli archetipi"), ...ARCHETIPI.map((a) => el("option", { value: a }, a)), el("option", { value: "-" }, "Senza archetipo"));
 }
 // lista salvata -> mazzo (id -> copie)
 function daLista(l) {
@@ -400,8 +452,9 @@ function daLista(l) {
   });
   return { m, persi };
 }
-const voci = () => [...mazzo].filter(([, n]) => n > 0).map(([id, n]) => ({ carta: PER_ID.get(id), n })).filter((v) => v.carta)
+const vociDa = (m) => [...m].filter(([, n]) => n > 0).map(([id, n]) => ({ carta: PER_ID.get(id), n })).filter((v) => v.carta)
   .sort((a, b) => b.carta.vcm - a.carta.vcm || a.carta.token - b.carta.token || COLORI.indexOf(a.carta.colore) - COLORI.indexOf(b.carta.colore) || a.carta.i - b.carta.i);
+const voci = () => vociDa(mazzo);
 
 // ===== Disegno =====
 function disegnaTratti() {
@@ -474,7 +527,7 @@ function disegnaMazzo() {
     }
     box.replaceChildren(...righe);
   }
-  $("b-elimina").disabled = !aperta; $("b-duplica").disabled = !v.length; $("b-pdf").disabled = !v.length; $("b-svuota").disabled = !v.length;
+  $("b-elimina").disabled = !aperta; $("b-pdf").disabled = !v.length; $("b-svuota").disabled = !v.length;
   $("b-salva").textContent = aperta ? "💾 Salva modifiche" : "💾 Salva";
 }
 let ultimoColore;
@@ -529,7 +582,7 @@ function ingrandisci(c) {
 function nuovo(chiedi = true) {
   if (chiedi && modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return;
   mazzo = new Map(); aperta = null; modificato = false;
-  $("nome").value = ""; $("archetipo").value = ""; $("note").value = ""; stato(""); history.replaceState(null, "", location.pathname); ridisegna();
+  $("nome").value = ""; $("archetipo").value = ""; $("note").value = ""; stato(""); segnaURL(location.pathname); ridisegna();
 }
 function apriLista(nome) {
   const l = LISTE[nome]; if (!l) { toast("Lista non trovata."); return; }
@@ -540,7 +593,7 @@ function apriLista(nome) {
   $("autore").value = TESTER.includes(l.autore) ? l.autore : "";
   $("note").value = l.note || "";
   stato(persi.length ? `Attenzione: ${persi.length} carte della lista non sono più nel foglio delle carte.` : (l.data ? `Ultimo salvataggio dal sito: ${l.data.split("-").reverse().join("/")}` : ""), persi.length);
-  history.replaceState(null, "", "?lista=" + encodeURIComponent(nome));
+  segnaURL("?lista=" + encodeURIComponent(nome));
   chiudiModal(); ridisegna();
 }
 
@@ -582,77 +635,128 @@ async function salva() {
     stato("Salvato ✓"); toast("Mazzo salvato"); disegnaMazzo();
   } catch (e) { stato("Non sono riuscito a salvare: " + e.message, true); }
 }
-async function duplica() {
-  const base = $("nome").value.trim() || "Mazzo";
-  let nome = base + " (copia)", i = 2; while (LISTE[nome]) nome = `${base} (copia ${i++})`;
-  nome = prompt("Nome della copia:", nome); if (!nome) return; nome = nome.trim();
-  if (LISTE[nome]) { toast("Esiste già una lista con questo nome."); return; }
-  if (!controllaPrimaDiSalvare(nome)) return;
-  const p = payload(nome);
-  stato("Salvataggio della copia…");
-  try {
-    await chiama("POST", "/save-list", p);
-    LISTE[nome] = { color: p.color, vcm: p.vcm, urls: p.urls, imgs: p.imgs, archetipo: p.archetipo || undefined, autore: p.autore || undefined, note: p.note || undefined, data: new Date().toISOString().slice(0, 10) };
-    $("nome").value = nome; aperta = nome; modificato = false; history.replaceState(null, "", "?lista=" + encodeURIComponent(nome));
-    stato(`Copia salvata come "${nome}": ora stai modificando la copia.`); disegnaMazzo();
-  } catch (e) { stato("Non sono riuscito a salvare la copia: " + e.message, true); }
-}
 async function elimina() {
   if (!aperta || !confirm(`Eliminare la lista "${aperta}"? Vale anche per l'app.`)) return;
   stato("Eliminazione…");
   try { await chiama("DELETE", "/delete-list/" + encodeURIComponent(aperta)); delete LISTE[aperta]; toast("Lista eliminata"); nuovo(false); }
   catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); }
 }
-async function pdf() {
-  const urls = payload("").urls; if (!urls.length) return;
+async function creaPDF(urls, nome) {
+  if (!urls.length) return;
   stato("Preparo il PDF…");
   try {
     const b = await chiama("POST", "/generate-pdf", { image_urls: urls }, "blob");
-    const a = el("a", { href: URL.createObjectURL(b), download: ($("nome").value.trim() || "mazzo") + ".pdf" }); document.body.append(a); a.click(); a.remove();
+    const a = el("a", { href: URL.createObjectURL(b), download: (nome || "mazzo") + ".pdf" }); document.body.append(a); a.click(); a.remove();
     stato("PDF pronto ✓");
   } catch (e) { stato("Non sono riuscito a creare il PDF: " + e.message, true); }
 }
+const pdf = () => creaPDF(payload("").urls, $("nome").value.trim());
 
-// ===== Liste salvate =====
-function mostraListe() {
-  const nomi = Object.keys(LISTE);
-  const sel = { autore: "", testo: "" };
-  const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore" };
+// ===== Pagina Liste salvate =====
+const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "" };
+const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore", carte: "Numero di carte" };
+function vista(v, push = true) {
+  const liste = v === "liste";
+  document.body.classList.toggle("vista-liste", liste);
+  $("b-liste").textContent = liste ? "🃏 Torna al mazzo" : "📚 Liste salvate";
+  $("b-liste").classList.toggle("attivo", liste);
+  if (liste) { $("deck").classList.remove("open"); $("b-apri").textContent = "Mazzo ▲"; disegnaListe(); }
+  if (push) history.pushState(null, "", liste ? "?vista=liste" : aperta ? "?lista=" + encodeURIComponent(aperta) : location.pathname);
+  scrollTo(0, 0); adattaMazzo(); suPagina();
+}
+function riassunto(n) {
+  const l = LISTE[n], { m, persi } = daLista(l), v = vociDa(m);
+  return { n, l, v, r: controllaMazzo(v), persi };
+}
+function disegnaListe() {
+  const f = filtroListe, nomi = Object.keys(LISTE);
+  const t = f.testo.toLowerCase().trim(), tc = f.carta.toLowerCase().trim();
+  const dati = nomi.map(riassunto).map((d) => ({ ...d, trovate: tc ? d.v.filter((x) => x.carta.nome.toLowerCase().includes(tc) || x.carta.id.toLowerCase().includes(tc)) : [] }));
+  const ok = dati.filter((d) => (!t || [d.n, d.l.archetipo, d.l.note].some((x) => String(x || "").toLowerCase().includes(t)))
+    && (!f.colore || (d.l.color || "").toUpperCase() === f.colore)
+    && (!f.archetipo || (f.archetipo === "-" ? !d.l.archetipo : d.l.archetipo === f.archetipo))
+    && (!f.autore || (f.autore === "-" ? !d.l.autore : d.l.autore === f.autore))
+    && (!tc || d.trovate.length) && (!f.stato || (f.stato === "ok") === d.r.valido));
+  $("l-conta").textContent = ok.length === nomi.length ? `${nomi.length} liste` : `${ok.length} di ${nomi.length} liste`;
   const confronto = {
-    nome: (a, b) => a.localeCompare(b),
-    data: (a, b) => String(LISTE[b].data || "").localeCompare(String(LISTE[a].data || "")) || a.localeCompare(b),
-    autore: (a, b) => (!LISTE[a].autore) - (!LISTE[b].autore) || String(LISTE[a].autore || "").localeCompare(String(LISTE[b].autore || "")) || a.localeCompare(b),
-    colore: (a, b) => COLORI.indexOf(LISTE[a].color) - COLORI.indexOf(LISTE[b].color) || a.localeCompare(b),
+    nome: (a, b) => a.n.localeCompare(b.n),
+    data: (a, b) => String(b.l.data || "").localeCompare(String(a.l.data || "")) || a.n.localeCompare(b.n),
+    autore: (a, b) => (!a.l.autore) - (!b.l.autore) || String(a.l.autore || "").localeCompare(String(b.l.autore || "")) || a.n.localeCompare(b.n),
+    colore: (a, b) => COLORI.indexOf(a.l.color) - COLORI.indexOf(b.l.color) || a.n.localeCompare(b.n),
+    carte: (a, b) => b.r.tot - a.r.tot || a.n.localeCompare(b.n),
   };
-  const riga = (n) => { const l = LISTE[n];
-    return el("div", { class: "li", onclick: () => { if (modificato && !confirm("Le modifiche non salvate andranno perse. Continuare?")) return; apriLista(n); } },
-      pill(cap(l.color || ""), l.color), el("span", { class: "ln" }, n),
-      el("span", { class: "meta" }, [l.archetipo && ord.liste.k !== "archetipo" ? l.archetipo : "", l.autore, l.data ? l.data.split("-").reverse().join("/") : ""].filter(Boolean).join(" · "))); };
-  const box = el("div");
-  const disegna = () => {
-    const t = sel.testo.toLowerCase();
-    const filtrate = nomi.filter((n) => LISTE[n] && (!sel.autore || LISTE[n].autore === sel.autore) && (!t || n.toLowerCase().includes(t) || String(LISTE[n].archetipo || "").toLowerCase().includes(t)));
-    const gruppi = new Map();
-    for (const n of filtrate) { const g = LISTE[n].archetipo || "Senza archetipo"; if (!gruppi.has(g)) gruppi.set(g, []); gruppi.get(g).push(n); }
-    const ordine = [...gruppi.keys()].sort((a, b) => (a === "Senza archetipo") - (b === "Senza archetipo") || (ord.liste.inv ? b.localeCompare(a) : a.localeCompare(b)));
-    if (ord.liste.k !== "archetipo") {
-      const piatte = filtrate.sort(confronto[ord.liste.k]); if (ord.liste.inv) piatte.reverse();
-      box.replaceChildren(...(piatte.length ? piatte.map(riga) : [el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.")]));
-      return;
-    }
-    box.replaceChildren(...(filtrate.length ? ordine.flatMap((g) => [
-      el("div", { class: "grp sub", style: "margin:12px 0 2px;text-transform:uppercase;letter-spacing:.05em;font-size:12px" }, g, ` (${gruppi.get(g).length})`),
-      ...gruppi.get(g).sort(confronto.colore).map(riga)]) : [el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.")]));
-  };
-  const autori = el("select", { onchange: (e) => { sel.autore = e.target.value; disegna(); } }, el("option", { value: "" }, "Tutti gli autori"), ...TESTER.map((x) => el("option", { value: x }, x)));
-  const cerca = el("input", { type: "search", placeholder: "Cerca lista o archetipo…", style: "flex:1", oninput: (e) => { sel.testo = e.target.value; disegna(); } });
-  const ordSel = el("select", { onchange: (e) => { ord.liste.k = e.target.value; salvaOrd(); disegna(); } }, ...Object.entries(ORD_LISTE).map(([k, t]) => el("option", { value: k }, t)));
-  ordSel.value = ord.liste.k;
-  const dir = el("button", { class: "dir", title: "Inverti l'ordine", onclick: () => { ord.liste.inv = !ord.liste.inv; dir.textContent = ord.liste.inv ? "↑" : "↓"; salvaOrd(); disegna(); } }, ord.liste.inv ? "↑" : "↓");
-  disegna();
-  apriModal(el("div", {}, el("div", { class: "modal-head" }, el("h2", {}, "Liste salvate"), el("span", { class: "sub" }, `${nomi.length} liste`),
-    el("button", { class: "modal-close", onclick: chiudiModal }, "✕")),
-    el("div", { class: "filters" }, cerca, autori, el("span", { class: "ordina" }, el("span", { class: "sub" }, "Ordina per"), ordSel, dir)), box));
+  const vuoto = el("div", { class: "empty" }, nomi.length ? "Nessuna lista con questi filtri." : "Nessuna lista salvata.");
+  if (ord.liste.k !== "archetipo") {
+    const piatte = ok.sort(confronto[ord.liste.k] || confronto.nome); if (ord.liste.inv) piatte.reverse();
+    $("l-elenco").replaceChildren(...(piatte.length ? piatte.map((d) => schedaLista(d, true)) : [vuoto]));
+    return;
+  }
+  const gruppi = new Map();
+  for (const d of ok) { const g = d.l.archetipo || "Senza archetipo"; if (!gruppi.has(g)) gruppi.set(g, []); gruppi.get(g).push(d); }
+  const ordine = [...gruppi.keys()].sort((a, b) => (a === "Senza archetipo") - (b === "Senza archetipo") || (ord.liste.inv ? b.localeCompare(a) : a.localeCompare(b)));
+  $("l-elenco").replaceChildren(...(ok.length ? ordine.flatMap((g) => [
+    el("div", { class: "lgrp" }, g, " ", el("small", {}, `(${gruppi.get(g).length})`)),
+    ...gruppi.get(g).sort(confronto.colore).map((d) => schedaLista(d, false))]) : [vuoto]));
+}
+function schedaLista(d, conArchetipo) {
+  const { n, l, r } = d;
+  const meta = [conArchetipo ? l.archetipo : "", l.autore, l.data ? l.data.split("-").reverse().join("/") : ""].filter(Boolean).join(" · ");
+  const ferma = (fn) => (e) => { e.stopPropagation(); fn(e.currentTarget); };
+  return el("div", { class: "lc" },
+    el("div", { class: "lc-info", title: "Apri e modifica", onclick: () => apriDaPagina(n) },
+      el("div", { class: "lc-top" }, pill(l.color === "INCOLORE" ? "Senza colore" : cap(l.color || "?"), l.color), el("span", { class: "ln" }, n)),
+      meta ? el("div", { class: "meta" }, meta) : null,
+      l.note ? el("div", { class: "lc-note", title: l.note }, l.note) : null,
+      d.trovate.length ? el("div", { class: "trovate" }, d.trovate.map((x) => `${x.n}× ${x.carta.nome}`).join(", ")) : null,
+      d.persi.length ? el("div", { class: "persi" }, `⚠ ${d.persi.length} ${d.persi.length === 1 ? "carta non è" : "carte non sono"} più nel foglio delle carte`) : null),
+    el("span", { class: "lc-n" + (r.valido ? " ok" : ""), title: r.righe.map((x) => (x.ok ? "✓ " : "✕ ") + x.t).join("\n") }, `${r.tot}/${REGOLE.carte}`),
+    el("div", { class: "lc-az" },
+      el("button", { onclick: ferma(() => apriDaPagina(n)) }, "✏️ Apri"),
+      el("button", { onclick: ferma(() => duplicaLista(n)) }, "⧉ Duplica"),
+      el("button", { onclick: ferma((b) => pdfLista(n, b)) }, "🖨️ PDF"),
+      el("button", { class: "danger", onclick: ferma(() => eliminaLista(n)) }, "🗑 Elimina")));
+}
+const perdiModifiche = () => !(modificato && voci().length) || confirm("Il mazzo che stai costruendo ha modifiche non salvate, che andranno perse. Continuare?");
+function apriDaPagina(n) { if (!perdiModifiche()) return; apriLista(n); vista("editor"); }
+// Duplica: nuovo mazzo senza nome, con le stesse carte e lo stesso archetipo, aperto da modificare (non salvato)
+function duplicaLista(n) {
+  if (!perdiModifiche()) return;
+  const l = LISTE[n], { m, persi } = daLista(l);
+  mazzo = m; aperta = null; modificato = true;
+  $("nome").value = ""; $("note").value = "";
+  $("archetipo").value = ARCHETIPI.includes(l.archetipo) ? l.archetipo : "";
+  vista("editor"); ridisegna();
+  stato(`Copia di "${n}": dai un nome al mazzo e premi Salva.` + (persi.length ? ` (${persi.length} carte non più nel foglio non sono state copiate)` : ""), persi.length);
+  $("nome").focus();
+}
+async function pdfLista(n, btn) {
+  const { m, persi } = daLista(LISTE[n]);
+  const urls = vociDa(m).flatMap(({ carta, n: q }) => Array(q).fill(thumb(carta.png)));
+  if (!urls.length) { toast("La lista è vuota."); return; }
+  if (persi.length) toast(`${persi.length} carte non più nel foglio restano fuori dal PDF.`);
+  const t = btn.textContent; btn.disabled = true; btn.textContent = "⏳ PDF…";
+  try { await creaPDF(urls, n); } finally { btn.disabled = false; btn.textContent = t; }
+}
+async function eliminaLista(n) {
+  if (!confirm(`Eliminare la lista "${n}"? Vale anche per l'app.`)) return;
+  stato("Eliminazione…");
+  try {
+    await chiama("DELETE", "/delete-list/" + encodeURIComponent(n)); delete LISTE[n];
+    if (aperta === n) { aperta = null; modificato = true; disegnaMazzo(); }
+    stato(""); toast(`Lista "${n}" eliminata`); disegnaListe();
+  } catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); }
+}
+function collegaListe() {
+  $("l-colore").replaceChildren(el("option", { value: "" }, "Tutti i colori"), ...COLORI.map((c) => el("option", { value: c }, c === "INCOLORE" ? "Senza colore" : cap(c))));
+  $("l-autore").replaceChildren(el("option", { value: "" }, "Tutti gli autori"), ...TESTER.map((x) => el("option", { value: x }, x)), el("option", { value: "-" }, "Senza autore"));
+  $("l-ord").replaceChildren(...Object.entries(ORD_LISTE).map(([k, t]) => el("option", { value: k }, t)));
+  if (!ORD_LISTE[ord.liste.k]) ord.liste.k = "archetipo";
+  $("l-ord").value = ord.liste.k; $("l-dir").textContent = ord.liste.inv ? "↑" : "↓";
+  for (const [id, k] of [["l-cerca", "testo"], ["l-carta", "carta"]]) $(id).addEventListener("input", (e) => { filtroListe[k] = e.target.value; disegnaListe(); });
+  for (const [id, k] of [["l-colore", "colore"], ["l-archetipo", "archetipo"], ["l-autore", "autore"], ["l-stato", "stato"]]) $(id).addEventListener("change", (e) => { filtroListe[k] = e.target.value; disegnaListe(); });
+  $("l-ord").addEventListener("change", (e) => { ord.liste.k = e.target.value; salvaOrd(); disegnaListe(); });
+  $("l-dir").addEventListener("click", () => { ord.liste.inv = !ord.liste.inv; $("l-dir").textContent = ord.liste.inv ? "↑" : "↓"; salvaOrd(); disegnaListe(); });
+  addEventListener("popstate", () => vista(new URLSearchParams(location.search).get("vista") === "liste" ? "liste" : "editor", false));
 }
 function apriModal(contenuto, chiudiSopra) {
   const m = $("modal");
@@ -679,16 +783,17 @@ function collega() {
   $("nome").addEventListener("input", () => { modificato = true; $("mnome").textContent = $("nome").value || "Nuovo mazzo"; });
   for (const id of ["archetipo", "autore", "note"]) $(id).addEventListener("input", () => { modificato = true; });
   $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
-  $("b-salva").onclick = salva; $("b-duplica").onclick = duplica; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
+  $("b-salva").onclick = salva; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
   $("b-svuota").onclick = () => { if (confirm("Togliere tutte le carte dal mazzo?")) { mazzo = new Map(); modificato = true; ridisegna(); } };
-  $("b-nuovo").onclick = () => nuovo(); $("b-liste").onclick = mostraListe;
+  $("b-nuovo").onclick = () => { if (document.body.classList.contains("vista-liste")) { if (!perdiModifiche()) return; nuovo(false); vista("editor"); } else nuovo(); };
+  $("b-liste").onclick = () => vista(document.body.classList.contains("vista-liste") ? "editor" : "liste");
   $("b-apri").onclick = () => { const d = $("deck"); d.classList.toggle("open"); $("b-apri").textContent = d.classList.contains("open") ? "Carte ▼" : "Mazzo ▲"; suPagina(); };
   $("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModal(); });
   window.addEventListener("beforeunload", (e) => { if (modificato && voci().length) { e.preventDefault(); e.returnValue = ""; } });
   $("autore").replaceChildren(el("option", { value: "" }, "Autore…"), ...TESTER.map((t) => el("option", { value: t }, t)));
   try { const a = localStorage.getItem("vh-autore"); if (a) $("autore").value = a; } catch (e) {}
-  disegnaFiltri(); disegnaTratti();
+  disegnaFiltri(); disegnaTratti(); collegaListe();
 }
 function salvaOrd() { try { localStorage.setItem("vh-ordina", JSON.stringify(ord)); } catch (e) {} }
 function avvia(righeCarte, righeMazzi, liste, sezioni) {
@@ -696,6 +801,7 @@ function avvia(righeCarte, righeMazzi, liste, sezioni) {
   const par = new URLSearchParams(location.search), q = par.get("lista"), arch = par.get("archetipo");
   if (q && LISTE[q]) apriLista(q);
   else { if (arch && ARCHETIPI.includes(arch)) $("archetipo").value = arch; ridisegna(); }
+  if (par.get("vista") === "liste") vista("liste", false);
 }
 async function caricaListe() {
   try { const r = await fetch(LISTE_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" }); if (r.ok) return await r.json(); } catch (e) {}
