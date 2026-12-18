@@ -154,7 +154,7 @@
   body.vista-liste .layout, body.vista-liste .mbar, body.vista-mazzo .layout, body.vista-mazzo .mbar { display: none !important; }
   .bozza { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; border: 1px dashed var(--gold);
            border-radius: 12px; color: #f6e7b0; font-size: 14px; }
-  .bozza button { margin-left: auto; }
+  .bozza span { flex: 1 1 260px; }
   /* mazzo in sola lettura */
   .ro-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .ro-top h2 { font-size: 22px; }
@@ -660,7 +660,10 @@ async function salva() {
     else await chiama("POST", "/save-list", p);
     LISTE[nome] = { color: p.color, vcm: p.vcm, urls: p.urls, imgs: p.imgs, archetipo: p.archetipo || undefined, autore: p.autore || undefined, note: p.note || undefined, data: new Date().toISOString().slice(0, 10) };
     aperta = nome; modificato = false; segnaURL("?modifica=" + encodeURIComponent(nome));
-    stato("Salvato ✓"); toast("Mazzo salvato"); disegnaMazzo();
+    toast("Mazzo salvato ✓"); disegnaMazzo(); eliminataInModifica = null;
+    // aperto da "Modifica": si torna indietro alla stessa pagina in sola lettura (niente doppioni nella cronologia)
+    if (daLettura) { daLettura = null; dopoIndietro = nome; history.back(); }
+    else { vista("mazzo", { nome, push: false }); history.replaceState(null, "", urlVista("mazzo")); }
   } catch (e) { stato("Non sono riuscito a salvare: " + e.message, true); }
 }
 async function elimina() {
@@ -684,14 +687,14 @@ const pdf = () => creaPDF(payload("").urls, $("nome").value.trim());
 const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "" };
 const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore", carte: "Numero di carte" };
 // tre viste: "liste" (pagina principale), "mazzo" (una lista in sola lettura), "editor" (costruzione/modifica)
-let vistaAttuale = "editor", listaVista = null;
+let vistaAttuale = "editor", listaVista = null, eliminataInModifica = null, daLettura = null, dopoIndietro = null;
 function urlVista(v) {
   if (v === "liste") return location.pathname;
   if (v === "mazzo") return "?lista=" + encodeURIComponent(listaVista);
   return aperta ? "?modifica=" + encodeURIComponent(aperta) : "?nuovo";
 }
 function vista(v, { push = true, nome } = {}) {
-  vistaAttuale = v;
+  vistaAttuale = v; daLettura = null;
   if (nome) listaVista = nome;
   document.body.classList.toggle("vista-liste", v === "liste");
   document.body.classList.toggle("vista-mazzo", v === "mazzo");
@@ -743,7 +746,7 @@ function disegnaMazzoLettura(n) {
 }
 function modificaLista(n) {
   if (!(aperta === n && modificato)) { if (!perdiModifiche()) return; apriLista(n); }
-  vista("editor");
+  vista("editor"); daLettura = n;
 }
 function riassunto(n) {
   const l = LISTE[n], { m, persi } = daLista(l), v = vociDa(m);
@@ -759,8 +762,14 @@ function disegnaListe() {
     && (!f.autore || (f.autore === "-" ? !d.l.autore : d.l.autore === f.autore))
     && (!tc || d.trovate.length) && (!f.stato || (f.stato === "ok") === d.r.valido));
   const bozza = modificato && voci().length;
-  $("l-bozza").replaceChildren(bozza ? el("div", { class: "bozza" }, `✏️ Hai un mazzo con modifiche non salvate${$("nome").value.trim() ? ` ("${$("nome").value.trim()}")` : ""}.`,
-    el("button", { class: "primary", onclick: () => vista("editor") }, "Riprendi")) : "");
+  if (!bozza) eliminataInModifica = null;
+  const nomeBozza = $("nome").value.trim();
+  const testoBozza = eliminataInModifica
+    ? `🗑 Hai eliminato "${eliminataInModifica}", ma nell'editor ci sono ancora le sue modifiche non salvate. Riprendile per salvarle come nuova lista, oppure scartale.`
+    : `✏️ Hai un mazzo con modifiche non salvate${nomeBozza ? ` ("${nomeBozza}")` : ""}.`;
+  $("l-bozza").replaceChildren(bozza ? el("div", { class: "bozza" }, el("span", {}, testoBozza),
+    el("button", { onclick: () => { if (confirm("Scartare le modifiche non salvate?")) { nuovo(false); eliminataInModifica = null; disegnaListe(); } } }, "Scarta"),
+    el("button", { class: "primary", style: "margin-left:0", onclick: () => vista("editor") }, "Riprendi")) : "");
   $("l-conta").textContent = ok.length === nomi.length ? `${nomi.length} liste` : `${ok.length} di ${nomi.length} liste`;
   const confronto = {
     nome: (a, b) => a.n.localeCompare(b.n),
@@ -826,7 +835,7 @@ async function eliminaLista(n) {
   stato("Eliminazione…");
   try {
     await chiama("DELETE", "/delete-list/" + encodeURIComponent(n)); delete LISTE[n];
-    if (aperta === n) { aperta = null; modificato = true; disegnaMazzo(); }
+    if (aperta === n) { aperta = null; if (modificato && voci().length) eliminataInModifica = n; else nuovo(false); disegnaMazzo(); }
     stato(""); toast(`Lista "${n}" eliminata`); disegnaListe(); return true;
   } catch (e) { stato("Non sono riuscito a eliminare: " + e.message, true); return false; }
 }
@@ -840,7 +849,10 @@ function collegaListe() {
   for (const [id, k] of [["l-colore", "colore"], ["l-archetipo", "archetipo"], ["l-autore", "autore"], ["l-stato", "stato"]]) $(id).addEventListener("change", (e) => { filtroListe[k] = e.target.value; disegnaListe(); });
   $("l-ord").addEventListener("change", (e) => { ord.liste.k = e.target.value; salvaOrd(); disegnaListe(); });
   $("l-dir").addEventListener("click", () => { ord.liste.inv = !ord.liste.inv; $("l-dir").textContent = ord.liste.inv ? "↑" : "↓"; salvaOrd(); disegnaListe(); });
-  addEventListener("popstate", () => instrada(false));
+  addEventListener("popstate", () => {
+    if (dopoIndietro) { const n = dopoIndietro; dopoIndietro = null; listaVista = n; history.replaceState(null, "", "?lista=" + encodeURIComponent(n)); vista("mazzo", { nome: n, push: false }); return; }
+    instrada(false);
+  });
 }
 function apriModal(contenuto, chiudiSopra) {
   const m = $("modal");
