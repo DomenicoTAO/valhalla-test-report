@@ -409,6 +409,9 @@ function ordinaCarte(arr, o) {
 const COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "VIOLA", "INCOLORE"];
 // icone dei regni (fornite da Dome), in icone/regni/<regno>.png, 96 px trasparenti
 const REGNI_ICONA = ["ASGARD", "VANAHEIM", "MIDGARD", "JOTUNHEIM", "HEL", "MUSPELHEIM", "NIFLHEIM", "ALFHEIM", "NIDAVELLIR"];
+// colore di ogni regno (come nella procedura del controllo carte): serve a mostrare anche i regni senza carte
+const COLORE_REGNO = { ASGARD: "GIALLO", NIDAVELLIR: "GIALLO", VANAHEIM: "VERDE", ALFHEIM: "VERDE", MIDGARD: "BLU",
+  JOTUNHEIM: "MARRONE", MUSPELHEIM: "MARRONE", HEL: "VIOLA", NIFLHEIM: "VIOLA" };
 // fila di pulsanti-icona per scegliere un regno (un solo regno alla volta; ricliccare toglie il filtro)
 function disegnaRegniFiltro(box, regni, scelto, quando) {
   box.classList.toggle("scelto", !!scelto);
@@ -454,8 +457,10 @@ let REGNI_CARTE = [];
 // solo i regni veri (Incolore è già tra i colori) e solo quelli con carte dei colori permessi (colore del mazzo e filtri dei colori)
 function disegnaRegniEditor() {
   const col = coloreAttuale();
-  const ok = new Set(CARTE.filter((c) => !c.vcm && (!col || c.colore === col) && (!filtro.colori.size || filtro.colori.has(c.colore))).map((c) => c.regno));
-  const visibili = REGNI_CARTE.filter((r) => r !== "INCOLORE" && ok.has(r));
+  // tutti i regni dei colori permessi, anche senza carte (per vedere gli 0 risultati)
+  const colore = (r) => COLORE_REGNO[r] || (CARTE.find((c) => c.regno === r) || {}).colore;
+  const tutti = ordinaRegni([...new Set([...REGNI_ICONA, ...REGNI_CARTE])]).filter((r) => r && r !== "INCOLORE");
+  const visibili = tutti.filter((r) => (!col || colore(r) === col) && (!filtro.colori.size || filtro.colori.has(colore(r))));
   if (filtro.regno && !visibili.includes(filtro.regno)) filtro.regno = "";
   disegnaRegniFiltro($("regno"), visibili, filtro.regno, (r) => { filtro.regno = r; disegnaGriglia(); });
 }
@@ -878,7 +883,7 @@ function disegnaListe() {
     && (!f.autore || (f.autore === "-" ? !d.l.autore : d.l.autore === f.autore))
     && (!tc || d.trovate.length) && (!f.stato || (f.stato === "ok") === d.r.valido)
     && (!f.regno || d.regni.some(([rg]) => rg === f.regno)));
-  disegnaRegniFiltro($("l-regno"), REGNI_CARTE.filter((r) => dati.some((d) => d.regni.some(([rg]) => rg === r))), f.regno, (r) => { f.regno = r; disegnaListe(); });
+  disegnaRegniFiltro($("l-regno"), ordinaRegni([...new Set([...REGNI_ICONA, ...REGNI_CARTE])]).filter((r) => r && r !== "INCOLORE"), f.regno, (r) => { f.regno = r; disegnaListe(); });
   const bozza = modificato && voci().length;
   if (!bozza) eliminataInModifica = null;
   const nomeBozza = $("nome").value.trim();
