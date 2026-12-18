@@ -451,7 +451,14 @@ function contaCopie(voci) {
 
 // ===== Stato =====
 let REGNI_CARTE = [];
-const disegnaRegniEditor = () => disegnaRegniFiltro($("regno"), REGNI_CARTE, filtro.regno, (r) => { filtro.regno = r; disegnaRegniEditor(); disegnaGriglia(); });
+// solo i regni veri (Incolore è già tra i colori) e solo quelli con carte dei colori permessi (colore del mazzo e filtri dei colori)
+function disegnaRegniEditor() {
+  const col = coloreAttuale();
+  const ok = new Set(CARTE.filter((c) => !c.vcm && (!col || c.colore === col) && (!filtro.colori.size || filtro.colori.has(c.colore))).map((c) => c.regno));
+  const visibili = REGNI_CARTE.filter((r) => r !== "INCOLORE" && ok.has(r));
+  if (filtro.regno && !visibili.includes(filtro.regno)) filtro.regno = "";
+  disegnaRegniFiltro($("regno"), visibili, filtro.regno, (r) => { filtro.regno = r; disegnaGriglia(); });
+}
 let CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), ARCHETIPI = [], LISTE = {};
 let mazzo = new Map();      // id -> copie
 let aperta = null;          // nome della lista caricata dal server (null = nuovo mazzo)
@@ -522,7 +529,7 @@ function preparaCarte(righe, sezioni = []) {
   PER_IMG = new Map(CARTE.map((c) => [c.jpg, c]));
   PER_PNG = new Map(CARTE.map((c) => [c.png, c]));
   const regni = [...new Set(CARTE.map((c) => c.regno).filter(Boolean))];
-  REGNI_CARTE = ordinaRegni(regni); disegnaRegniEditor();
+  REGNI_CARTE = ordinaRegni(regni);
 }
 function preparaArchetipi(righe) {
   ARCHETIPI = righe.map((r) => r.Mazzo).filter(Boolean);
@@ -559,6 +566,7 @@ function disegnaFiltri() {
 }
 function coloreAttuale() { const c = [...new Set(voci().map((v) => v.carta.colore).filter((x) => x !== "INCOLORE"))]; return c.length === 1 ? c[0] : null; }
 function disegnaGriglia() {
+  disegnaRegniEditor();
   const t = filtro.testo.toLowerCase(), col = coloreAttuale();
   // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
   const lista = CARTE.filter((c) => (!c.vcm || mazzo.get(c.id) || carteRegno(c.regno) >= VCM_SOGLIA) && (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
