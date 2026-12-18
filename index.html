@@ -11,6 +11,7 @@
     --bg: #0f1218; --panel: #171c25; --panel2: #1d2430; --line: #2a3342;
     --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
     --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0; --incolore: #a8b0bd;
+    --azzurro: #9fd8ef; --rosa: #e8489c; --grigio: #9a9a9a; /* colori dei file delle icone dei regni (azzurro, rosa, grigio) */
     --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd;
   }
   * { box-sizing: border-box; }
@@ -222,6 +223,9 @@ function calcolaArchetipi({ liste, carte }) {
   }
 }
 const coloreMazzo = (n) => { const a = ARCH.get(n); const c = a && a.colore ? a.colore : (String(n).split(" ")[0] || ""); return `var(--${c.toLowerCase()}, #888)`; };
+// colore del file dell'icona del regno (giallo.png, verde.png, …): usato nei nomi della tabella mazzo contro mazzo
+const COLORE_ICONA = { ASGARD: "giallo", VANAHEIM: "verde", MIDGARD: "blu", JOTUNHEIM: "marrone", HEL: "viola", MUSPELHEIM: "rosso", NIFLHEIM: "azzurro", ALFHEIM: "rosa", NIDAVELLIR: "grigio" };
+const coloreMatrice = (n) => { const a = ARCH.get(n); return a && a.regno && COLORE_ICONA[a.regno] ? `var(--${COLORE_ICONA[a.regno]})` : coloreMazzo(n); };
 const iconaArch = (n) => { const a = ARCH.get(n); return a && a.regno && REGNI_ICONA.includes(a.regno) ? el("img", { class: "ireg", src: `icone/regni/${a.regno.toLowerCase()}.png`, alt: a.regno, title: `Regno principale: ${a.regno[0] + a.regno.slice(1).toLowerCase()}` }) : null; };
 // pill dell'archetipo: toccandola si aprono le sue liste
 const pillMazzo = (n) => { const ic = iconaArch(n); const p = el("span", { class: "pill arch" + (ic ? " conicona" : ""), style: `--c:${coloreMazzo(n)}`, title: `Liste di ${n}` }, ic, n); p.addEventListener("click", (e) => { e.stopPropagation(); apriArchetipo(n); }); return p; };
@@ -294,10 +298,10 @@ function render(registro, mazziRows) {
 
   // matrice
   const t = el("table", { class: "hm" });
-  const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(m)} 80%, white)` }, iconaArch(m), m))));
+  const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMatrice(m)} 80%, white)` }, m))));
   const tbody = el("tbody");
   for (const a of mazzi) {
-    const th = el("th", { style: `color:color-mix(in srgb, ${coloreMazzo(a)} 80%, white)`, title: `Liste di ${a}` }, iconaArch(a), a);
+    const th = el("th", { style: `color:color-mix(in srgb, ${coloreMatrice(a)} 80%, white)`, title: `Liste di ${a}` }, a);
     th.addEventListener("click", () => apriArchetipo(a));
     const tr = el("tr", {}, th);
     for (const b of mazzi) {
