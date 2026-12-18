@@ -449,8 +449,14 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModa
 
 async function carica() {
   try {
+    // foglio e liste del deckbuilder insieme: si disegna una volta sola, già con colori e simboli degli archetipi
+    // (se le liste tardano più di 5 secondi si disegna lo stesso e si aggiorna quando arrivano)
+    archetipiCaricati = true;
+    const liste = caricaListe().then((d) => { calcolaArchetipi(d); return true; }).catch(() => false);
     const [reg, maz] = await Promise.all(["Registro", "Mazzi"].map((s) => fetch(csvUrl(s)).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })));
+    const pronte = await Promise.race([liste, new Promise((ok) => setTimeout(() => ok(null), 5000))]);
     render(parseCSV(reg), parseCSV(maz));
+    if (pronte === null) liste.then((ok) => { if (ok) render(...ultimiDati); });
   } catch (e) {
     document.getElementById("sintesi").innerHTML = '<span class="err">Non riesco a leggere i dati dal foglio. Riprova tra poco.</span>';
     console.error(e);
