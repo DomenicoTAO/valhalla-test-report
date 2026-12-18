@@ -130,6 +130,12 @@
   .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap;
           background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 75%, white); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
   .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .attesa { position: fixed; inset: 0; z-index: 90; background: rgba(5,8,14,.6); display: none; flex-direction: column; align-items: center; justify-content: center;
+            gap: 14px; color: #f6e7b0; font-size: 15px; text-align: center; padding: 20px; cursor: wait; }
+  .attesa.on { display: flex; }
+  #attesa-testo { white-space: pre-line; max-width: 420px; }
+  .attesa .rot { width: 46px; height: 46px; border-radius: 50%; border: 4px solid rgba(216,180,90,.25); border-top-color: var(--gold); animation: gira .8s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
   .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: #2b2210; border: 1px solid var(--gold); color: #f6e7b0; padding: 9px 16px;
            border-radius: 10px; z-index: 80; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
   .toast.on { opacity: 1; }
@@ -166,7 +172,8 @@
   .ro-stato .rules { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
   .ro-grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; }
   .ro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
-  .ro-card { cursor: zoom-in; }
+  .ro-card .cap span { white-space: nowrap; }
+  .ro-card { cursor: zoom-in; min-width: 0; }
   .ro-card .img { position: relative; aspect-ratio: 63 / 88; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: color-mix(in srgb, var(--c) 30%, #1d2430); }
   .ro-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ro-card .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; font-family: Cinzel, serif; font-size: 12px; }
@@ -214,7 +221,7 @@
     .lc { grid-template-columns: 1fr auto; gap: 8px 10px; padding: 10px; }
     .lc-az { grid-column: 1 / -1; justify-content: flex-start; }
     .lhead .stato { margin-left: 0; width: 100%; }
-    .ro-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .ro-card .cap { font-size: 11px; }
     .ro-top h2 { font-size: 19px; }
     .deck { position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 82vh; border-radius: 16px 16px 0 0; z-index: 40;
@@ -312,6 +319,7 @@
 <div class="mbar" id="mbar"><span class="count" id="mconta">0/30</span><span class="sub" id="mnome">Nuovo mazzo</span><button class="primary" id="b-apri">Mazzo ▲</button></div>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
+<div class="attesa" id="attesa" role="alert" aria-busy="true"><div class="rot"></div><div id="attesa-testo">Attendi…</div></div>
 
 <script>
 // ===== Configurazione =====
@@ -626,13 +634,23 @@ function apriLista(nome) {
 }
 
 // ===== Server =====
+// durante ogni operazione sul server: spinner e pagina bloccata
+let inAttesa = 0;
+function attesa(on, testo) {
+  inAttesa = Math.max(0, inAttesa + (on ? 1 : -1));
+  if (testo) $("attesa-testo").textContent = testo;
+  $("attesa").classList.toggle("on", inAttesa > 0);
+}
+document.addEventListener("keydown", (e) => { if (inAttesa) { e.preventDefault(); e.stopPropagation(); } }, true);
 async function chiama(metodo, percorso, corpo, tipo = "json") {
-  let lento = setTimeout(() => stato("Il server si sta svegliando, può volerci fino a un minuto…"), 4000);
+  const azione = percorso.startsWith("/generate-pdf") ? "Preparo il PDF…" : metodo === "DELETE" ? "Eliminazione…" : "Salvataggio…";
+  attesa(true, azione);
+  let lento = setTimeout(() => { const t = "Il server si sta svegliando, può volerci fino a un minuto…"; stato(t); $("attesa-testo").textContent = azione + "\n" + t; }, 4000);
   try {
     const r = await fetch(SERVER + percorso, { method: metodo, headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo ? JSON.stringify(corpo) : undefined });
     if (!r.ok) { let d = ""; try { d = (await r.json()).detail; } catch (e) {} throw new Error(d || "Errore " + r.status); }
     return tipo === "blob" ? await r.blob() : await r.json();
-  } finally { clearTimeout(lento); }
+  } finally { clearTimeout(lento); attesa(false); }
 }
 function payload(nome) {
   const v = voci(), r = controllaMazzo(v);
@@ -719,14 +737,21 @@ function disegnaMazzoLettura(n) {
   if (!LISTE[n]) { box.replaceChildren(el("div", { class: "empty" }, "Lista non trovata.")); return; }
   const { l, v, r, persi } = riassunto(n);
   const righeRegole = r.righe.map((x) => el("li", { class: x.ok ? "good" : "bad" }, x.t));
-  const gruppi = []; let g = null;
+  // gruppi per regno: i Valhalla Calling Me stanno nel loro regno (in fondo), i token in un gruppo a parte
+  const perRegno = new Map();
   for (const { carta: c, n: q } of v) {
-    const k = c.vcm ? "Valhalla Calling Me (non conta nelle 30)" : c.token ? "Token (non contano nelle 30)" : c.colore === "INCOLORE" ? "Senza colore" : cap(c.colore);
-    if (!g || g.k !== k) { g = { k, carte: [], tot: 0 }; gruppi.push(g); }
-    g.carte.push({ c, q }); g.tot += q;
+    const k = c.token && !c.vcm ? "~TOKEN" : (c.regno || "~");
+    if (!perRegno.has(k)) perRegno.set(k, { k, carte: [], tot: 0, vcm: 0, i: Infinity });
+    const g = perRegno.get(k); g.carte.push({ c, q });
+    if (c.vcm) g.vcm += q; else { g.tot += q; g.i = Math.min(g.i, c.i); }
+  }
+  const gruppi = [...perRegno.values()].sort((a, b) => (a.k === "~TOKEN") - (b.k === "~TOKEN") || a.i - b.i);
+  for (const g of gruppi) {
+    g.carte.sort((a, b) => a.c.vcm - b.c.vcm || a.c.i - b.c.i);
+    g.titolo = g.k === "~TOKEN" ? `Token (${g.tot}, non contano nelle 30)` : `${g.k === "~" ? "Senza regno" : cap(g.k)} (${g.tot})` + (g.vcm ? " + Valhalla Calling Me" : "");
   }
   const scheda = ({ c, q }) => el("div", { class: "ro-card", title: `${c.nome} (${c.id})`, onclick: () => ingrandisci(c, true) },
-    el("div", { class: "img", style: `--c:${varColore(c.colore)}` }, el("div", { class: "ph" }, c.nome),
+    el("div", { class: "img", style: `--c:${varColore(c.colore)}` },
       el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 300), onerror: (e) => e.target.remove() }), el("span", { class: "qt" }, "×" + q)),
     el("div", { class: "cap" }, el("b", {}, c.nome), el("span", {}, c.id)));
   box.replaceChildren(
@@ -742,7 +767,7 @@ function disegnaMazzoLettura(n) {
     l.note ? el("div", { class: "ro-note" }, l.note) : "",
     el("div", { class: "ro-stato" }, el("span", { class: "count" + (r.valido ? " ok" : "") }, `${r.tot}/${REGOLE.carte}` + (r.vcm ? " + VCM" : "") + (r.token ? ` + ${r.token} token` : "")), el("ul", { class: "rules" }, ...righeRegole)),
     persi.length ? el("div", { class: "persi", style: "color:#f0a29d;font-size:13px;margin-top:8px" }, `⚠ ${persi.length} ${persi.length === 1 ? "carta non è" : "carte non sono"} più nel foglio delle carte e non ${persi.length === 1 ? "viene mostrata" : "vengono mostrate"}.`) : "",
-    ...(v.length ? gruppi.flatMap((x) => [el("div", { class: "ro-grp" }, `${x.k} (${x.tot})`), el("div", { class: "ro-grid" }, ...x.carte.map(scheda))]) : [el("div", { class: "empty" }, "La lista è vuota.")]));
+    ...(v.length ? gruppi.flatMap((x) => [el("div", { class: "ro-grp" }, x.titolo), el("div", { class: "ro-grid" }, ...x.carte.map(scheda))]) : [el("div", { class: "empty" }, "La lista è vuota.")]));
 }
 function modificaLista(n) {
   if (!(aperta === n && modificato)) { if (!perdiModifiche()) return; apriLista(n); }
