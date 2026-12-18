@@ -179,6 +179,17 @@
   .stat { color: var(--gold); font-weight: 600; margin-left: 4px; }
   .err { color: var(--bad); }
   .layout > *, .grid > * { min-width: 0; }
+  /* modalità stampa proxy: nessuna regola, niente salvataggio */
+  .proxy-solo { display: none; }
+  body.modo-proxy .proxy-solo { display: block; }
+  body.modo-proxy h2 .proxy-solo { display: inline !important; }
+  body.modo-proxy h2 .no-proxy { display: none !important; }
+  body.modo-proxy .no-proxy, body.modo-proxy #b-salva, body.modo-proxy #b-elimina, body.modo-proxy #regole,
+  body.modo-proxy #regni-mazzo, body.modo-proxy #colore-mazzo, body.modo-proxy .deckhead { display: none !important; }
+  .proxy-info { margin: 10px 0 4px; padding: 9px 12px; border: 1px dashed var(--gold); border-radius: 10px; font-size: 13px; color: #f6e7b0; }
+  .proxy-pagine { font-size: 14px; color: var(--fg); margin: 0 0 10px; line-height: 1.5; }
+  .proxy-pagine .tot { font-family: Cinzel, serif; font-weight: 800; font-size: 20px; margin-right: 6px; }
+  .proxy-pagine b { color: var(--gold); }
   /* pagina Liste salvate */
   .liste-pagina, .mazzo-pagina { display: none; }
   body.vista-liste .liste-pagina, body.vista-mazzo .mazzo-pagina { display: block; }
@@ -249,6 +260,8 @@
     #su-pagina { right: 12px; bottom: 76px; }
     .nav { margin-left: 0; width: 100%; }
     .nav button, .nav .btn { padding: 6px 10px; font-size: 13px; }
+    .nav { gap: 6px; flex-wrap: nowrap; }
+    .nav .lungo { display: none; }
     .filters select { flex: 1 1 140px; }
     .grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .card .cap { font-size: 11px; }
@@ -281,8 +294,9 @@
     <h1>VALHALLA</h1>
     <span class="tag">Deckbuilder</span>
     <div class="nav">
-      <button id="b-liste">📚 Liste salvate</button>
-      <button id="b-nuovo">＋ Nuovo mazzo</button>
+      <button id="b-liste">📚 Liste<span class="lungo"> salvate</span></button>
+      <button id="b-nuovo">＋ Nuovo<span class="lungo"> mazzo</span></button>
+      <button id="b-proxy" title="Stampa proxy: qualsiasi carta, qualsiasi quantità, solo PDF">🖨️ <span class="lungo">Stampa </span>proxy</button>
       <a class="btn" href="./">📊 Matchup</a>
     </div>
   </header>
@@ -310,13 +324,14 @@
 
     <section class="deck" id="deck">
      <div class="deck-body">
-      <h2>Il mazzo</h2>
-      <input id="nome" placeholder="Nome del mazzo" style="margin-top:10px">
-      <div class="row2">
+      <h2><span class="no-proxy" style="display:inline">Il mazzo</span><span class="proxy-solo" style="display:none" id="h-proxy">🖨️ Stampa proxy</span></h2>
+      <div class="proxy-info proxy-solo">Puoi mettere qualsiasi carta in qualsiasi quantità, senza le regole del mazzo. Si può solo creare il PDF: questa lista non si salva.</div>
+      <input id="nome" class="no-proxy" placeholder="Nome del mazzo" style="margin-top:10px">
+      <div class="row2 no-proxy">
         <select id="archetipo"><option value="">Archetipo…</option></select>
         <select id="autore"><option value="">Autore…</option></select>
       </div>
-      <textarea id="note" rows="1" placeholder="Note (facoltative)"></textarea>
+      <textarea id="note" class="no-proxy" rows="1" placeholder="Note (facoltative)"></textarea>
       <div class="ordina" style="margin:12px 0 6px"><span class="sub">Ordina per</span> <select id="ord-mazzo"></select><button id="dir-mazzo" class="dir" title="Inverti l'ordine">↓</button></div>
       <div class="dl" id="lista"></div>
       <div class="deckhead"><span class="count" id="conta">0/30</span><span class="sub" id="colore-mazzo"></span></div>
@@ -324,6 +339,7 @@
       <ul class="rules" id="regole"></ul>
      </div>
      <div class="deck-foot">
+      <div class="proxy-pagine proxy-solo" id="proxy-pagine"></div>
       <div class="actions">
         <button class="primary" id="b-salva">💾 Salva</button>
         <button id="b-pdf">🖨️ PDF</button>
@@ -573,12 +589,12 @@ function disegnaFiltri() {
     onclick: () => { filtro.colori.has(c) ? filtro.colori.delete(c) : filtro.colori.add(c); disegnaFiltri(); disegnaGriglia(); },
   }, c === "INCOLORE" ? "Senza colore" : cap(c))));
 }
-function coloreAttuale() { const c = [...new Set(voci().map((v) => v.carta.colore).filter((x) => x !== "INCOLORE"))]; return c.length === 1 ? c[0] : null; }
+function coloreAttuale() { if (inProxy) return null; const c = [...new Set(voci().map((v) => v.carta.colore).filter((x) => x !== "INCOLORE"))]; return c.length === 1 ? c[0] : null; }
 function disegnaGriglia() {
   disegnaRegniEditor();
   const t = filtro.testo.toLowerCase(), col = coloreAttuale();
   // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
-  const lista = CARTE.filter((c) => (!c.vcm || mazzo.get(c.id) || carteRegno(c.regno) >= VCM_SOGLIA) && (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
+  const lista = CARTE.filter((c) => (inProxy || !c.vcm || mazzo.get(c.id) || carteRegno(c.regno) >= VCM_SOGLIA) && (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
     (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)) &&
     (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.tratti.size || [...filtro.tratti].every((t) => c.tratti.has(t))));
   ordinaCarte(lista, ord.carte);
@@ -607,9 +623,17 @@ function disegnaGriglia() {
 }
 function disegnaMazzo() {
   const v = voci(), r = controllaMazzo(v);
-  $("conta").textContent = `${r.tot}/${REGOLE.carte}` + (r.vcm ? " + VCM" : "") + (r.token ? ` + ${r.token} token` : ""); $("conta").className = "count" + (r.valido ? " ok" : "");
-  $("mconta").textContent = `${r.tot}/${REGOLE.carte}` + (r.vcm ? " +V" : "") + (r.token ? ` +${r.token}T` : ""); $("mconta").className = "count" + (r.valido ? " ok" : "");
-  $("mnome").textContent = $("nome").value || "Nuovo mazzo";
+  if (inProxy) {
+    const n = v.reduce((t, x) => t + x.n, 0), pag = Math.ceil(n / CARTE_PAGINA), resto = n % CARTE_PAGINA, mancano = resto ? CARTE_PAGINA - resto : 0;
+    $("conta").textContent = `${n} ${n === 1 ? "carta" : "carte"}`; $("conta").className = "count";
+    $("mconta").textContent = `${n} · ${pag} pag.`; $("mconta").className = "count";
+    $("mnome").textContent = "Stampa proxy";
+    $("proxy-pagine").replaceChildren(...(n ? [el("span", { class: "tot" }, `${n} ${n === 1 ? "carta" : "carte"}`), el("b", {}, `${pag} ${pag === 1 ? "pagina" : "pagine"}`), " da stampare (9 carte per pagina) · ",
+      mancano ? el("span", {}, "mancano ", el("b", {}, mancano), ` ${mancano === 1 ? "carta" : "carte"} per completare l'ultima pagina`) : el("span", {}, "ultima pagina completa ✓")] : ["Tocca una carta per aggiungerla."]));
+  }
+  if (!inProxy) $("conta").textContent = `${r.tot}/${REGOLE.carte}` + (r.vcm ? " + VCM" : "") + (r.token ? ` + ${r.token} token` : ""); $("conta").className = "count" + (r.valido ? " ok" : "");
+  if (!inProxy) { $("mconta").textContent = `${r.tot}/${REGOLE.carte}` + (r.vcm ? " +V" : "") + (r.token ? ` +${r.token}T` : ""); $("mconta").className = "count" + (r.valido ? " ok" : "");
+    $("mnome").textContent = $("nome").value || "Nuovo mazzo"; }
   $("colore-mazzo").replaceChildren(r.colore ? pill(r.colore === "INCOLORE" ? "Senza colore" : cap(r.colore), r.colore) : "");
   $("regole").replaceChildren(...(r.tot ? r.righe : []).map((x) => el("li", { class: x.ok ? "good" : "bad" }, x.t)));
   // carte per regno (nelle 30): a VCM_SOGLIA si sblocca il Valhalla Calling Me del regno
@@ -627,7 +651,7 @@ function disegnaMazzo() {
     const ordinate = perGruppi ? (ord.mazzo.inv ? [...v.filter((x) => !x.carta.token)].reverse().concat(v.filter((x) => x.carta.token)) : v) : ordinaCarte(v.map((x) => x.carta), ord.mazzo).map((c) => ({ carta: c, n: mazzo.get(c.id) }));
     for (const { carta: c, n } of ordinate) {
       const g = c.vcm ? "VCM" : c.token ? "TOKEN" : c.colore;
-      if (perGruppi && g !== grp) { grp = g; righe.push(el("div", { class: "grp" }, grp === "VCM" ? "Valhalla Calling Me (non conta nelle 30)" : grp === "TOKEN" ? "Token (non contano nelle 30)" : grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
+      if (perGruppi && g !== grp) { grp = g; righe.push(el("div", { class: "grp" }, grp === "VCM" ? "Valhalla Calling Me" + (inProxy ? "" : " (non conta nelle 30)") : grp === "TOKEN" ? "Token" + (inProxy ? "" : " (non contano nelle 30)") : grp === "INCOLORE" ? "Senza colore" : cap(grp))); }
       righe.push(el("div", { class: "it" },
         el("span", { class: "mini", style: `--c:${varColore(c.colore)}`, title: "Ingrandisci", onclick: () => ingrandisci(c) },
           el("img", { loading: "lazy", alt: "", src: thumb(c.png, 300), onerror: (e) => e.target.remove() })),
@@ -655,9 +679,11 @@ const ridisegna = () => {
 function carteRegno(regno) { let n = 0; for (const [id, q] of mazzo) { const c = PER_ID.get(id); if (c && !c.token && !c.vcm && c.regno === regno) n += q; } return n; }
 // toglie i Valhalla Calling Me il cui regno è sceso sotto la soglia
 function controllaVCM() {
+  if (inProxy) return;
   for (const [id] of [...mazzo]) { const c = PER_ID.get(id); if (c && c.vcm && carteRegno(c.regno) < VCM_SOGLIA) { mazzo.delete(id); toast(`${c.nome} tolto: servono almeno ${VCM_SOGLIA} carte ${cap(c.regno)}.`); } }
 }
 function blocco(c) {
+  if (inProxy) return "";
   if (c.vcm && (mazzo.get(c.id) || 0) >= 1) return `Puoi avere un solo ${c.nome}.`;
   if (c.vcm && carteRegno(c.regno) < VCM_SOGLIA) return `Servono almeno ${VCM_SOGLIA} carte ${cap(c.regno)} nel mazzo.`;
   const col = coloreAttuale();
@@ -668,6 +694,7 @@ function blocco(c) {
   return "";
 }
 function aggiungi(c) {
+  if (inProxy) { mazzo.set(c.id, (mazzo.get(c.id) || 0) + 1); ridisegna(); return; }
   const b = blocco(c); if (b) { toast(b); return; }
   const col = coloreAttuale();
   if (col && c.colore !== "INCOLORE" && c.colore !== col) { toast(`Il mazzo è ${cap(col).toLowerCase()}: non puoi aggiungere carte ${PLURALE[c.colore] || c.colore.toLowerCase()}.`); return; }
@@ -676,7 +703,7 @@ function aggiungi(c) {
   if (gia >= REGOLE.copie) { toast(c.semplice ? `Hai già ${REGOLE.copie} copie di ${c.nome} ${c.id}.` : `Hai già ${REGOLE.copie} carte di nome ${c.nome}.`); return; }
   mazzo.set(c.id, (mazzo.get(c.id) || 0) + 1); modificato = true; ridisegna();
 }
-function togli(c) { const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); modificato = true; ridisegna(); }
+function togli(c) { const n = (mazzo.get(c.id) || 0) - 1; if (n > 0) mazzo.set(c.id, n); else mazzo.delete(c.id); if (!inProxy) modificato = true; ridisegna(); }
 function ingrandisci(c, soloLettura = false) {
   // subito la miniatura già scaricata (ingrandita), poi la versione grande appena Drive la prepara
   const img = el("img", { class: "zoomimg", src: thumb(c.png, 300), alt: c.nome, style: "width:min(420px,90vw);aspect-ratio:63/88;object-fit:cover;background:var(--panel2)" });
@@ -794,25 +821,46 @@ async function creaPDF(urls, nome) {
     stato("PDF pronto ✓");
   } catch (e) { stato("Non sono riuscito a creare il PDF: " + e.message, true); }
 }
-const pdf = () => creaPDF(payload("").urls, $("nome").value.trim());
+const pdf = () => creaPDF(payload("").urls, inProxy ? "proxy" : $("nome").value.trim());
 
 // ===== Pagina Liste salvate =====
 const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "", regno: "" };
 const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore", carte: "Numero di carte" };
 // tre viste: "liste" (pagina principale), "mazzo" (una lista in sola lettura), "editor" (costruzione/modifica)
 let vistaAttuale = "editor", listaVista = null, eliminataInModifica = null, daLettura = null, dopoIndietro = null;
+// modalità stampa proxy: mazzo a parte, nessuna regola, niente salvataggio
+let inProxy = false, mazzoProxy = new Map(), editorDaParte = null;
+const CARTE_PAGINA = 9;
+function entraProxy() {
+  if (inProxy) return;
+  editorDaParte = { mazzo, aperta, modificato }; mazzo = mazzoProxy; aperta = null; modificato = false; inProxy = true;
+  document.body.classList.add("modo-proxy"); ultimoColore = undefined; ridisegna();
+}
+function esciProxy() {
+  if (!inProxy) return;
+  mazzoProxy = mazzo; ({ mazzo, aperta, modificato } = editorDaParte); editorDaParte = null; inProxy = false;
+  document.body.classList.remove("modo-proxy"); ultimoColore = undefined; ridisegna();
+}
+function apriProxy(carte) {
+  if (carte) mazzoProxy = new Map(carte);
+  if (vistaAttuale === "proxy" && carte) { mazzo = mazzoProxy; ridisegna(); return; }
+  vista("proxy");
+}
 function urlVista(v) {
   if (v === "liste") return location.pathname;
+  if (v === "proxy") return "?proxy";
   if (v === "mazzo") return "?lista=" + encodeURIComponent(listaVista);
   return aperta ? "?modifica=" + encodeURIComponent(aperta) : "?nuovo";
 }
 function vista(v, { push = true, nome } = {}) {
+  if (v === "proxy") entraProxy(); else esciProxy();
   vistaAttuale = v; daLettura = null;
   if (nome) listaVista = nome;
   document.body.classList.toggle("vista-liste", v === "liste");
   document.body.classList.toggle("vista-mazzo", v === "mazzo");
   $("b-liste").classList.toggle("attivo", v === "liste");
-  if (v !== "editor") { $("deck").classList.remove("open"); $("b-apri").textContent = "Mazzo ▲"; }
+  $("b-proxy").classList.toggle("attivo", v === "proxy");
+  if (v !== "editor" && v !== "proxy") { $("deck").classList.remove("open"); $("b-apri").textContent = "Mazzo ▲"; }
   $("stato-liste").textContent = "";
   if (v === "liste") disegnaListe();
   if (v === "mazzo") disegnaMazzoLettura(listaVista);
@@ -822,9 +870,11 @@ function vista(v, { push = true, nome } = {}) {
 // legge l'indirizzo e mostra la vista giusta (avvio e tasto Indietro)
 function instrada(push = false) {
   const par = new URLSearchParams(location.search), l = par.get("lista"), mod = par.get("modifica");
+  if (!par.has("proxy")) esciProxy(); // prima di toccare il mazzo dell'editor
   if (mod && LISTE[mod]) { if (aperta !== mod) apriLista(mod); vista("editor", { push }); }
   else if (l && LISTE[l]) vista("mazzo", { push, nome: l });
   else if (par.has("nuovo") || par.has("archetipo")) vista("editor", { push });
+  else if (par.has("proxy")) vista("proxy", { push });
   else { if (push === false && (l || mod) && Object.keys(LISTE).length) toast("Lista non trovata."); vista("liste", { push }); if (!push) history.replaceState(null, "", location.pathname); }
 }
 function disegnaMazzoLettura(n) {
@@ -860,6 +910,7 @@ function disegnaMazzoLettura(n) {
       el("button", { class: "primary", onclick: () => modificaLista(n) }, "✏️ Modifica"),
       el("button", { onclick: () => duplicaLista(n) }, "⧉ Duplica"),
       el("button", { onclick: (e) => pdfLista(n, e.currentTarget) }, "🖨️ PDF"),
+      el("button", { title: "Apri queste carte in Stampa proxy, per aggiungerne o toglierne prima di stampare", onclick: () => apriProxy(daLista(LISTE[n]).m) }, "🖨️ Stampa proxy"),
       el("button", { class: "danger", onclick: async () => { if (await eliminaLista(n)) vista("liste"); } }, "🗑 Elimina")),
     el("div", { class: "stato", id: "stato-mazzo", style: "margin-top:0" }),
     l.note ? el("div", { class: "ro-note" }, l.note) : "",
@@ -1008,8 +1059,9 @@ function collega() {
   for (const id of ["archetipo", "autore", "note"]) $(id).addEventListener("input", () => { modificato = true; });
   $("autore").addEventListener("change", () => { try { localStorage.setItem("vh-autore", $("autore").value); } catch (e) {} });
   $("b-salva").onclick = salva; $("b-elimina").onclick = elimina; $("b-pdf").onclick = pdf;
-  $("b-svuota").onclick = async () => { if (await chiedi({ titolo: "Svuotare il mazzo?", testo: "Tutte le carte verranno tolte dal mazzo.", ok: "Svuota", pericolo: true })) { mazzo = new Map(); modificato = true; ridisegna(); } };
-  $("b-nuovo").onclick = async () => { if (!(await perdiModifiche())) return; nuovo(false); if (vistaAttuale !== "editor") vista("editor"); else segnaURL("?nuovo"); };
+  $("b-svuota").onclick = async () => { if (await chiedi({ titolo: "Svuotare il mazzo?", testo: "Tutte le carte verranno tolte dal mazzo.", ok: "Svuota", pericolo: true })) { mazzo = new Map(); if (!inProxy) modificato = true; ridisegna(); } };
+  $("b-proxy").onclick = () => { if (vistaAttuale !== "proxy") apriProxy(); };
+  $("b-nuovo").onclick = async () => { esciProxy(); if (!(await perdiModifiche())) return; nuovo(false); if (vistaAttuale !== "editor") vista("editor"); else segnaURL("?nuovo"); };
   $("b-liste").onclick = () => { if (vistaAttuale !== "liste") vista("liste"); };
   $("b-apri").onclick = () => { const d = $("deck"); d.classList.toggle("open"); $("b-apri").textContent = d.classList.contains("open") ? "Carte ▼" : "Mazzo ▲"; suPagina(); };
   $("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
