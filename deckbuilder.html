@@ -159,6 +159,18 @@
   .tratti button.on { opacity: 1; border-color: var(--gold); box-shadow: 0 0 10px rgba(216,180,90,.7); }
   .tratti .ic { width: 100%; height: 100%; object-fit: contain; }
   .tratti .txt { font-size: 22px; color: #2a1d0c; line-height: 1; }
+  /* filtro dei regni a icone (editor e pagina delle liste) */
+  .regni-filtro { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .regni-filtro button { width: 40px; height: 40px; padding: 4px; border-radius: 10px; justify-content: center; background: var(--panel2); border: 2px solid var(--line); }
+  .regni-filtro button .ireg { width: 100%; height: 100%; object-fit: contain; }
+  .regni-filtro button.txt { width: auto; padding: 0 10px; font-size: 12px; color: var(--muted); }
+  .regni-filtro button:hover { border-color: var(--gold); }
+  .regni-filtro.scelto button:not(.on) { opacity: .4; }
+  .regni-filtro button.on { border-color: var(--gold); box-shadow: 0 0 10px rgba(216,180,90,.6); opacity: 1; }
+  /* regni principali di una lista */
+  .lc-regni { display: inline-flex; gap: 6px; align-items: center; margin-left: 2px; }
+  .lc-regni span { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .lc-regni .ireg { width: 22px; height: 22px; object-fit: contain; }
   .cap .icone { display: inline-flex; gap: 2px; }
   .cap .icone .ic { width: 18px; height: 18px; object-fit: contain; background: #e8dcc0; border-radius: 50%; padding: 1px; }
   .ordina { display: inline-flex; align-items: center; gap: 6px; }
@@ -280,7 +292,7 @@
       <div class="filters" id="filtri"></div>
       <div class="filters">
         <input class="search" id="cerca" type="search" placeholder="Cerca per nome o codice…">
-        <select id="regno"><option value="">Tutti i regni</option></select>
+        <span class="regni-filtro" id="regno"></span>
         <label class="tog"><input type="checkbox" id="alt"> Mostra alt art</label>
         <label class="tog"><input type="checkbox" id="solomazzo"> Solo carte nel mazzo</label>
       </div>
@@ -330,6 +342,7 @@
     </div>
     <div class="lfiltri2">
       <input class="search" id="l-carta" type="search" placeholder="Contiene la carta… (nome o codice)">
+      <span class="regni-filtro" id="l-regno" title="Contiene carte del regno"></span>
       <select id="l-stato"><option value="">Complete e incomplete</option><option value="ok">Solo valide (30 carte, regole ok)</option><option value="ko">Solo da completare</option></select>
       <span class="ordina"><span class="sub">Ordina per</span> <select id="l-ord"></select><button id="l-dir" class="dir" title="Inverti l'ordine">↓</button></span>
     </div>
@@ -396,6 +409,13 @@ function ordinaCarte(arr, o) {
 const COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "VIOLA", "INCOLORE"];
 // icone dei regni (fornite da Dome), in icone/regni/<regno>.png, 96 px trasparenti
 const REGNI_ICONA = ["ASGARD", "VANAHEIM", "MIDGARD", "JOTUNHEIM", "HEL", "MUSPELHEIM", "NIFLHEIM", "ALFHEIM", "NIDAVELLIR"];
+// fila di pulsanti-icona per scegliere un regno (un solo regno alla volta; ricliccare toglie il filtro)
+function disegnaRegniFiltro(box, regni, scelto, quando) {
+  box.classList.toggle("scelto", !!scelto);
+  box.replaceChildren(...regni.map((r) => { const ic = iconaRegno(r);
+    return el("button", { class: (r === scelto ? "on" : "") + (ic ? "" : " txt"), title: cap(r), onclick: () => quando(r === scelto ? "" : r) }, ic || cap(r)); }));
+}
+const ordinaRegni = (arr) => arr.sort((a, b) => (REGNI_ICONA.indexOf(a) + 1 || 99) - (REGNI_ICONA.indexOf(b) + 1 || 99) || a.localeCompare(b));
 const iconaRegno = (r, cls = "ireg") => REGNI_ICONA.includes(r) ? el("img", { class: cls, src: `icone/regni/${r.toLowerCase()}.png`, alt: cap(r), title: cap(r) }) : null;
 const PLURALE = { GIALLO: "gialle", VERDE: "verdi", BLU: "blu", MARRONE: "marroni", VIOLA: "viola" };
 const thumb = (id, w = 600) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
@@ -430,6 +450,8 @@ function contaCopie(voci) {
 }
 
 // ===== Stato =====
+let REGNI_CARTE = [];
+const disegnaRegniEditor = () => disegnaRegniFiltro($("regno"), REGNI_CARTE, filtro.regno, (r) => { filtro.regno = r; disegnaRegniEditor(); disegnaGriglia(); });
 let CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), ARCHETIPI = [], LISTE = {};
 let mazzo = new Map();      // id -> copie
 let aperta = null;          // nome della lista caricata dal server (null = nuovo mazzo)
@@ -500,7 +522,7 @@ function preparaCarte(righe, sezioni = []) {
   PER_IMG = new Map(CARTE.map((c) => [c.jpg, c]));
   PER_PNG = new Map(CARTE.map((c) => [c.png, c]));
   const regni = [...new Set(CARTE.map((c) => c.regno).filter(Boolean))];
-  $("regno").replaceChildren(el("option", { value: "" }, "Tutti i regni"), ...regni.map((r) => el("option", { value: r }, cap(r))));
+  REGNI_CARTE = ordinaRegni(regni); disegnaRegniEditor();
 }
 function preparaArchetipi(righe) {
   ARCHETIPI = righe.map((r) => r.Mazzo).filter(Boolean);
@@ -758,7 +780,7 @@ async function creaPDF(urls, nome) {
 const pdf = () => creaPDF(payload("").urls, $("nome").value.trim());
 
 // ===== Pagina Liste salvate =====
-const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "" };
+const filtroListe = { testo: "", colore: "", archetipo: "", autore: "", carta: "", stato: "", regno: "" };
 const ORD_LISTE = { archetipo: "Archetipo", nome: "Nome", data: "Data", autore: "Autore", colore: "Colore", carte: "Numero di carte" };
 // tre viste: "liste" (pagina principale), "mazzo" (una lista in sola lettura), "editor" (costruzione/modifica)
 let vistaAttuale = "editor", listaVista = null, eliminataInModifica = null, daLettura = null, dopoIndietro = null;
@@ -834,7 +856,9 @@ async function modificaLista(n) {
 }
 function riassunto(n) {
   const l = LISTE[n], { m, persi } = daLista(l), v = vociDa(m);
-  return { n, l, v, r: controllaMazzo(v), persi };
+  // carte per regno nelle 30 (senza token e VCM), dal più numeroso
+  const pr = new Map(); for (const { carta: c, n: q } of v) if (!c.token && !c.vcm && c.regno && c.regno !== "INCOLORE") pr.set(c.regno, (pr.get(c.regno) || 0) + q);
+  return { n, l, v, r: controllaMazzo(v), persi, regni: [...pr].sort((a, b) => b[1] - a[1]) };
 }
 function disegnaListe() {
   const f = filtroListe, nomi = Object.keys(LISTE);
@@ -844,7 +868,9 @@ function disegnaListe() {
     && (!f.colore || (d.l.color || "").toUpperCase() === f.colore)
     && (!f.archetipo || (f.archetipo === "-" ? !d.l.archetipo : d.l.archetipo === f.archetipo))
     && (!f.autore || (f.autore === "-" ? !d.l.autore : d.l.autore === f.autore))
-    && (!tc || d.trovate.length) && (!f.stato || (f.stato === "ok") === d.r.valido));
+    && (!tc || d.trovate.length) && (!f.stato || (f.stato === "ok") === d.r.valido)
+    && (!f.regno || d.regni.some(([rg]) => rg === f.regno)));
+  disegnaRegniFiltro($("l-regno"), REGNI_CARTE.filter((r) => dati.some((d) => d.regni.some(([rg]) => rg === r))), f.regno, (r) => { f.regno = r; disegnaListe(); });
   const bozza = modificato && voci().length;
   if (!bozza) eliminataInModifica = null;
   const nomeBozza = $("nome").value.trim();
@@ -881,7 +907,8 @@ function schedaLista(d, conArchetipo) {
   const ferma = (fn) => (e) => { e.stopPropagation(); fn(e.currentTarget); };
   return el("div", { class: "lc" },
     el("div", { class: "lc-info", title: "Apri", onclick: () => apriDaPagina(n) },
-      el("div", { class: "lc-top" }, pill(l.color === "INCOLORE" ? "Senza colore" : cap(l.color || "?"), l.color), el("span", { class: "ln" }, n)),
+      el("div", { class: "lc-top" }, pill(l.color === "INCOLORE" ? "Senza colore" : cap(l.color || "?"), l.color), el("span", { class: "ln" }, n),
+        d.regni.length ? el("span", { class: "lc-regni" }, ...d.regni.slice(0, 3).map(([rg, q]) => el("span", { title: `${cap(rg)}: ${q} carte` }, iconaRegno(rg) || cap(rg), q))) : ""),
       meta ? el("div", { class: "meta" }, meta) : null,
       l.note ? el("div", { class: "lc-note", title: l.note }, l.note) : null,
       d.trovate.length ? el("div", { class: "trovate" }, d.trovate.map((x) => `${x.n}× ${x.carta.nome}`).join(", ")) : null,
@@ -949,7 +976,6 @@ function chiudiModal() { $("modal-bg").classList.remove("open"); }
 // ===== Avvio =====
 function collega() {
   $("cerca").addEventListener("input", (e) => { filtro.testo = e.target.value; disegnaGriglia(); });
-  $("regno").addEventListener("change", (e) => { filtro.regno = e.target.value; disegnaGriglia(); });
   $("alt").addEventListener("change", (e) => { filtro.alt = e.target.checked; disegnaGriglia(); });
   $("solomazzo").addEventListener("change", (e) => { filtro.solo = e.target.checked; disegnaGriglia(); });
   $("tipo").addEventListener("change", (e) => { filtro.tipo = e.target.value; disegnaGriglia(); });
