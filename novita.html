@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valhalla – Novità</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1218; --panel: #171c25; --panel2: #1d2430; --line: #2a3342;
+    --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
+    --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0; --incolore: #a8b0bd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #24304a 0%, var(--bg) 60%); color: var(--fg);
+         font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 22px 16px 90px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: -22px -16px 18px; padding: 14px 16px;
+           position: sticky; top: 0; z-index: 30; background: rgba(15,18,24,.92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+           border-bottom: 1px solid var(--line); }
+  h1 { font-family: Cinzel, serif; font-weight: 800; letter-spacing: .06em; font-size: clamp(24px, 4vw, 36px); margin: 0;
+       background: linear-gradient(180deg, #f6e7b0, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { color: var(--muted); font-family: Cinzel, serif; letter-spacing: .05em; }
+  .nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn { font: inherit; font-size: 14px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 9px;
+         padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { border-color: var(--gold); }
+  h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; font-size: 20px; margin: 0 0 12px; color: var(--gold); }
+  .sub { color: var(--muted); font-size: 13px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+  .giorno .sub { margin: -8px 0 12px; }
+  /* una novità: le immagini (prima / dopo) e sotto il testo; nessuna scritta sopra le immagini (regola di Dome) */
+  .novita { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
+  .novita:first-of-type { border-top: 0; padding-top: 0; }
+  .carte { display: flex; gap: 10px; align-items: flex-start; }
+  .card { width: 150px; cursor: zoom-in; }
+  .card .img { aspect-ratio: 63 / 88; border-radius: 9px; overflow: hidden; background: var(--panel2); border: 1px solid var(--line); position: relative; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .ph { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; text-align: center; padding: 8px;
+              font-family: Cinzel, serif; font-size: 12px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 35%, #1d2430), #141922); }
+  .card.caricata .ph { display: none; }
+  .card .cap { font-size: 12px; margin-top: 4px; color: var(--muted); text-align: center; }
+  .card.prima .img { filter: saturate(.75); }
+  .freccia { align-self: center; color: var(--gold); font-size: 22px; margin-top: -18px; }
+  .testo .nome { font-family: Cinzel, serif; font-size: 18px; color: var(--fg); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .testo .codice { color: var(--muted); font-size: 13px; font-family: Inter; }
+  .testo .cosa { margin-top: 8px; font-size: 15px; white-space: pre-line; }
+  .pill { --c: #888; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; font-family: Inter;
+          border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); color: color-mix(in srgb, var(--c) 75%, white); background: color-mix(in srgb, var(--c) 12%, transparent); }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .pill.nuova { --c: var(--gold); }
+  #zoom-bg { position: fixed; inset: 0; background: rgba(5,7,10,.82); display: none; align-items: center; justify-content: center; z-index: 60; padding: 20px; }
+  #zoom-bg.open { display: flex; }
+  #zoom { text-align: center; }
+  #zoom img { max-width: min(440px, 90vw); max-height: 78vh; border-radius: 14px; display: block; margin: 0 auto; }
+  #zoom .t { margin-top: 10px; font-family: Cinzel, serif; color: var(--gold); }
+  #zoom .s { color: var(--muted); font-size: 13px; }
+  .stato { color: var(--muted); padding: 30px 0; text-align: center; }
+  .stato.err { color: #f0a29d; }
+  @media (max-width: 640px) {
+    .novita { grid-template-columns: 1fr; gap: 10px; }
+    .card { width: calc((100vw - 32px - 32px - 40px) / 2); max-width: 160px; }
+    .lungo { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>VALHALLA</h1>
+    <span class="tag">Novità</span>
+    <div class="nav">
+      <a class="btn" href="uscite.html">📦 <span class="lungo">Uscite</span></a>
+      <a class="btn" href="deckbuilder.html">🃏 <span class="lungo">Deckbuilder</span></a>
+      <a class="btn" href="./">📊 <span class="lungo">Matchup</span></a>
+    </div>
+  </header>
+  <div id="contenuto"><div class="stato">Caricamento delle novità…</div></div>
+</div>
+<div id="zoom-bg"><div id="zoom"></div></div>
+
+<script>
+// ===== Novità: carte aggiornate o nuove (richiesta di Dome del 21/12/2026) =====
+// Le righe della scheda NOVITÀ le scrive l'attività programmata del controllo carte, a fine giro.
+// La versione vecchia (prima) viene dalla scheda VERSIONI VECCHIE (copia del JPG nella cartella Drive "VALHALLA STORICO CARTE").
+const FOGLIO = "198pW3C_csCRIBGr-4LxTTXCIt4IEmN2Hdw0It_pelK8";
+const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
+const schedaCSV = (nome) => `https://docs.google.com/spreadsheets/d/${FOGLIO}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nome)}`;
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === "class") e.className = v; else e.setAttribute(k, v === true ? "" : v); }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; } else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const [head = [], ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()])));
+}
+const thumb = (id, w = 400) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
+const idDrive = (s) => { s = String(s || "").trim(); const m = s.match(/(?:\/d\/|[?&]id=)([\w-]{20,})/); return m ? m[1] : s; };
+// data AAAA-MM-GG (anche GG/MM/AAAA) -> "21 dicembre 2026" e chiave ordinabile
+function leggiData(s) {
+  s = String(s || "").trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return { k: `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`, t: `${+m[3]} ${MESI[+m[2] - 1]} ${m[1]}` };
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return { k: `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`, t: `${+m[1]} ${MESI[+m[2] - 1]} ${m[3]}` };
+  return { k: s || "0", t: s || "Senza data" };
+}
+
+let PER_ID = new Map(), VECCHIE = new Map(), NOVITA = [];
+function prepara(righeCarte, righeNovita, righeVecchie) {
+  PER_ID = new Map(righeCarte.filter((r) => r.id).map((r) => [r.id.toUpperCase(), { id: r.id.toUpperCase(), nome: r.nome, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase() }]));
+  VECCHIE = new Map(righeVecchie.filter((r) => r.Codice).map((r) => [r.Codice.toUpperCase(), { id: r.Codice.toUpperCase(), nome: r.Nome, png: idDrive(r.Immagine) }]));
+  NOVITA = righeNovita.filter((r) => r.Codice).map((r, i) => ({ i, data: leggiData(r.Data), codice: r.Codice.toUpperCase(), nome: r.Nome, cosa: r["Cosa cambia"] || "",
+    nuova: /nuov/i.test(r.Tipo || ""), vecchia: String(r["Versione vecchia"] || "").toUpperCase() }));
+}
+
+function cartaEl(c, etichetta, prima) {
+  const img = c.png ? el("img", { loading: "lazy", alt: c.nome || c.id, src: thumb(c.png) }) : null;
+  const box = el("div", { class: "card" + (prima ? " prima" : ""), style: `--c:var(--${(c.colore || "incolore").toLowerCase()}, #888)` },
+    el("div", { class: "img" }, el("div", { class: "ph" }, c.nome || c.id), img), el("div", { class: "cap" }, etichetta));
+  if (img) img.addEventListener("load", () => box.classList.add("caricata"));
+  box.addEventListener("click", () => zoom(c, etichetta));
+  return box;
+}
+function zoom(c, etichetta) {
+  $("zoom").replaceChildren(c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || c.id }) : null, el("div", { class: "t" }, c.nome || c.id), el("div", { class: "s" }, etichetta));
+  $("zoom-bg").classList.add("open");
+}
+$("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
+
+function disegna() {
+  const box = $("contenuto");
+  if (!NOVITA.length) { box.replaceChildren(el("div", { class: "stato" }, "Ancora nessuna novità.")); return; }
+  // dal giorno più recente; nello stesso giorno, prima le righe scritte per ultime
+  const giorni = new Map();
+  for (const n of NOVITA.slice().sort((a, b) => b.data.k.localeCompare(a.data.k) || b.i - a.i)) {
+    if (!giorni.has(n.data.k)) giorni.set(n.data.k, { t: n.data.t, voci: [] });
+    giorni.get(n.data.k).voci.push(n);
+  }
+  const out = [];
+  for (const g of giorni.values()) {
+    const nNuove = g.voci.filter((n) => n.nuova).length, nAgg = g.voci.length - nNuove;
+    const sez = el("section", { class: "giorno" }, el("h2", {}, g.t),
+      el("div", { class: "sub" }, [nAgg && `${nAgg} ${nAgg === 1 ? "carta aggiornata" : "carte aggiornate"}`, nNuove && `${nNuove} ${nNuove === 1 ? "carta nuova" : "carte nuove"}`].filter(Boolean).join(" · ")));
+    for (const n of g.voci) {
+      const att = PER_ID.get(n.codice) || { id: n.codice, nome: n.nome, colore: "INCOLORE" };
+      const vec = n.vecchia && VECCHIE.get(n.vecchia);
+      const carte = vec && vec.png
+        ? [cartaEl({ ...vec, colore: att.colore, nome: vec.nome || att.nome }, "prima", true), el("span", { class: "freccia" }, "→"), cartaEl(att, "dopo")]
+        : [cartaEl(att, n.nuova ? "nuova" : "ora")];
+      sez.append(el("div", { class: "novita" }, el("div", { class: "carte" }, carte),
+        el("div", { class: "testo" },
+          el("div", { class: "nome" }, n.nome || att.nome || n.codice, el("span", { class: "codice" }, n.codice), n.nuova ? el("span", { class: "pill nuova" }, "nuova carta") : null),
+          n.cosa ? el("div", { class: "cosa" }, n.cosa) : null)));
+    }
+    out.push(sez);
+  }
+  box.replaceChildren(...out);
+}
+
+async function testo(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(r.status); return r.text(); }
+async function carica() {
+  try {
+    const [c, n, v] = await Promise.all([testo(CARTE_CSV), testo(schedaCSV("NOVITÀ")), testo(schedaCSV("VERSIONI VECCHIE")).catch(() => "")]);
+    prepara(parseCSV(c), parseCSV(n), v ? parseCSV(v) : []);
+    disegna();
+  } catch (e) {
+    $("contenuto").replaceChildren(el("div", { class: "stato err" }, "Non riesco a leggere il foglio VALHALLA. Riprova tra poco."));
+  }
+}
+// prova locale: window.VALHALLA_TEST = true, poi window.VALHALLA_NOVITA(righeCarte, righeNovita, righeVecchie)
+window.VALHALLA_NOVITA = (c, n, v = []) => { prepara(c, n, v); disegna(); };
+if (!window.VALHALLA_TEST) carica();
+</script>
+</body>
+</html>

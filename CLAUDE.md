@@ -87,6 +87,14 @@ Tutto gira nel cloud: il PC di Dome non serve.
 - Terza richiesta di Dome (21/12/2026): niente contatore delle uscite; nei contatori (in alto e nelle frasi delle uscite) i VCM e i token Z non contano come token (`contaToken`); i pulsanti delle uscite (`.indice`) stanno sopra i contatori e restano fissi sotto l'intestazione (sticky, `top: var(--hh)`; `misura()` imposta `--hh` e `--ih`, usati anche da `scroll-padding-top` per non coprire il titolo dell'uscita).
 - Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_USCITE(righeCarte, righeUscite, righeVecchie)`.
 
+## 2d. Novità delle carte (`novita.html`)
+
+- Richiesta di Dome (21/12/2026): pagina delle carte aggiornate e nuove, con la versione vecchia accanto a quella nuova. Linkata da `index.html`, deckbuilder (🆕) e uscite.
+- Dati dal foglio VALHALLA: KODULAR (immagine attuale), scheda **NOVITÀ** (`Data` AAAA-MM-GG | `Codice` | `Nome` | `Cosa cambia` | `Tipo` aggiornata/nuova | `Versione vecchia` = codice in VERSIONI VECCHIE, es. `ST4-09C-V1`) e scheda **VERSIONI VECCHIE** (immagine della versione vecchia).
+- Le righe le scrive l'attività programmata del controllo carte a fine giro (non Dome). Prima di sostituire una carta copia su Drive il vecchio JPG di KODULAR nella cartella pubblica **"VALHALLA STORICO CARTE"** (nel Drive di Dome, non nel backup del PC; API Drive `files/{id}/copy`, la copia eredita la condivisione pubblica) con nome `<codice>-V<n>.jpg`, poi aggiunge la riga in VERSIONI VECCHIE e quella in NOVITÀ. Solo il JPG (~65 KB), non il PNG (scelta di Dome per non sprecare spazio).
+- Pagina: un riquadro per giorno (dal più recente), per ogni carta le immagini "prima → dopo" (o solo quella attuale con "ora"/"nuova") con le etichette **sotto** le immagini, nome, codice, pill "nuova carta" e la frase "cosa cambia". Tocco = zoom.
+- Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_NOVITA(righeCarte, righeNovita, righeVecchie)`.
+
 ## 3. Bot Telegram e Zap
 
 - Bot **Royal Goslim (@royal_goslim_bot)** (connessione Zapier dedicata: id nel documento di progetto). Usare SEMPRE quella connessione: le altre (Ratatoxic = controllo carte, SpeculatoreBot = Cardmarket, predefinito) sono per altri lavori.
