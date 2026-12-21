@@ -76,6 +76,15 @@ Tutto gira nel cloud: il PC di Dome non serve.
 - Operazioni sul server (salva, elimina, PDF): `chiama()` mostra lo spinner `#attesa` che copre e blocca la pagina (anche la tastiera) finché il server non risponde (`attesa(on, testo)`, contatore `inAttesa`).
 - Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_AVVIA(righeCarte, righeMazzi, liste, sezioni)` (sezioni = array, anche vuoto); il server si finge con `page.route`.
 
+## 2c. Uscite delle carte (`uscite.html`)
+
+- Richiesta di Dome (21/12/2026): due pagine, LCG e GACHA, in un solo file con l'interruttore in alto: `uscite.html?f=LCG` e `uscite.html?f=GACHA` (pushState + popstate). Linkate da `index.html` (sotto il titolo) e dall'header del deckbuilder (📦 Uscite).
+- Dati dal foglio VALHALLA, che è condiviso "chiunque abbia il link": KODULAR (stesso `CARTE_CSV` del deckbuilder), scheda **USCITE** e scheda **VERSIONI VECCHIE**, lette con `gviz/tq?tqx=out:csv&sheet=<nome>` (`schedaCSV`).
+  - USCITE: `Formato` (LCG/GACHA) | `N°` | `Nome uscita` | `Gruppi` | `Carte singole`. Gruppi e carte separati da virgola. Un gruppo = prefisso del codice prima del trattino (ST1…ST7, 1, P1…P3, A1; `gruppoDi`). Niente date (scelta di Dome).
+  - VERSIONI VECCHIE: `Codice` (codice attuale + `-V1`…) | `Nome` | `Immagine` (link o ID Drive, `idDrive`) | `Sostituita da`. KODULAR resta con la sola versione attuale. Se un'uscita ha tra le carte singole una versione vecchia e nei gruppi la carta che la sostituisce, la vecchia prende il posto della nuova (`carteUscita`).
+- Ogni uscita: numero, nome, pill dei gruppi, una griglia per gruppo più "Carte singole". **Nessuna scritta sopra le immagini** (regola di Dome): codice, "alt art"/"token" e "versione vecchia → …" sotto la carta. Tocco = zoom con nome e codice sotto. In fondo la sezione "Controllo": codici non trovati, carte in più di un'uscita, carte/alt art/token non ancora usciti in quel formato.
+- Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_USCITE(righeCarte, righeUscite, righeVecchie)`.
+
 ## 3. Bot Telegram e Zap
 
 - Bot **Royal Goslim (@royal_goslim_bot)** (connessione Zapier dedicata: id nel documento di progetto). Usare SEMPRE quella connessione: le altre (Ratatoxic = controllo carte, SpeculatoreBot = Cardmarket, predefinito) sono per altri lavori.
