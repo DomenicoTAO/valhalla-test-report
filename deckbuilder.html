@@ -578,7 +578,9 @@ function preparaCarte(righe, sezioni = []) {
   // token = token TRUE e semplice TRUE (si aggiungono ma non contano nelle 30); token TRUE e semplice FALSE (Valhalla Calling Me) per ora esclusi
   // Valhalla Calling Me = token TRUE e semplice FALSE: compaiono in cima con almeno VCM_SOGLIA carte del loro regno, 1 copia, fuori dalle 30
   CARTE = righe.filter((r) => r.id && r.png).map((r, i) => ({
-    token: r.token === "TRUE" && r.semplice === "TRUE", vcm: r.token === "TRUE" && r.semplice !== "TRUE",
+    // token Z (Z1, Z2, Z3, PASS, VALHALLA di ogni regno, id "Zn-k"): solo per la stampa proxy (scelta di Dome)
+    proxySolo: r.token === "TRUE" && /^Z\d+-\d+$/i.test(r.id),
+    token: r.token === "TRUE" && (r.semplice === "TRUE" || /^Z\d+-\d+$/i.test(r.id)), vcm: r.token === "TRUE" && r.semplice !== "TRUE" && !/^Z\d+-\d+$/i.test(r.id),
     i, id: r.id, nome: r.nome, jpg: r.jpg, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(), regno: (r.regno || "").toUpperCase(),
     semplice: r.semplice === "TRUE", alt: /^A/i.test(r.id),
     tratti: new Set([...((stat.get(r.id) || {}).tratti || []).filter((t) => !(t === "SPADE" && r.semplice === "TRUE")), ...(r.semplice === "TRUE" ? ["SEMPLICE"] : [])]),
@@ -628,7 +630,7 @@ function disegnaGriglia() {
   disegnaRegniEditor();
   const t = filtro.testo.toLowerCase(), col = coloreAttuale();
   // scelto il colore del mazzo, le carte degli altri colori spariscono (tornano se non ci sono più carte colorate)
-  const lista = CARTE.filter((c) => (inProxy || !c.vcm || mazzo.get(c.id) || carteRegno(c.regno) >= VCM_SOGLIA) && (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
+  const lista = CARTE.filter((c) => (inProxy || !c.proxySolo) && (inProxy || !c.vcm || mazzo.get(c.id) || carteRegno(c.regno) >= VCM_SOGLIA) && (!col || c.colore === "INCOLORE" || c.colore === col || mazzo.get(c.id)) && (filtro.alt || !c.alt || mazzo.get(c.id)) && (!filtro.colori.size || filtro.colori.has(c.colore)) &&
     (!filtro.regno || c.regno === filtro.regno) && (!t || c.nome.toLowerCase().includes(t) || c.id.toLowerCase().includes(t)) && (!filtro.solo || mazzo.get(c.id)) &&
     (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.tratti.size || [...filtro.tratti].every((t) => c.tratti.has(t))));
   ordinaCarte(lista, ord.carte);
@@ -719,6 +721,7 @@ function controllaVCM() {
 }
 function blocco(c) {
   if (inProxy) return "";
+  if (c.proxySolo) return "Questo token serve solo per la stampa proxy.";
   if (c.vcm && (mazzo.get(c.id) || 0) >= 1) return `Puoi avere un solo ${c.nome}.`;
   if (c.vcm && carteRegno(c.regno) < VCM_SOGLIA) return `Servono almeno ${VCM_SOGLIA} carte ${cap(c.regno)} nel mazzo.`;
   const col = coloreAttuale();
