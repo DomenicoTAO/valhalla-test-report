@@ -470,7 +470,7 @@ function apriColori(a, b, M) {
   chiudi.addEventListener("click", chiudiModal);
   box.replaceChildren(
     el("div", { class: "modal-head" }, pillColore(a), el("span", { class: "vs" }, "vs"), pillColore(b), chiudi),
-    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${lista.length} match · ${pct(V / (V + P))} per ${nomeColore(a)}`)),
+    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${V + P} ${V + P === 1 ? "partita" : "partite"} · ${pct(V / (V + P))} per ${nomeColore(a)}`)),
     ...lista.map((r) => el("div", { class: "item" },
       el("div", { class: "top" }, el("span", { class: "d" }, fmtData(r.data)), pillMazzo(r.m1), pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), pillMazzo(r.m2), pillTester(r.p2)),
       el("div", { class: "com" + ((r.com || r.carte) ? "" : " none") }, [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ") || "Nessun commento"))));
@@ -486,7 +486,7 @@ function apriMatchup(a, b, M) {
   chiudi.addEventListener("click", chiudiModal);
   box.replaceChildren(
     el("div", { class: "modal-head" }, pillMazzo(a), el("span", { class: "vs" }, "vs"), pillMazzo(b), chiudi),
-    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${lista.length} match · ${pct(V / (V + P))} per ${a}`)),
+    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${V + P} ${V + P === 1 ? "partita" : "partite"} · ${pct(V / (V + P))} per ${a}`)),
     ...lista.map((r) => el("div", { class: "item" },
       el("div", { class: "top" }, el("span", { class: "d" }, fmtData(r.data)), pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), pillTester(r.p2)),
       el("div", { class: "com" + ((r.com || r.carte) ? "" : " none") }, [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ") || "Nessun commento"))));
