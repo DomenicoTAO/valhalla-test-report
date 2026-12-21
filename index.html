@@ -101,6 +101,13 @@
   table.hm td.click { cursor: pointer; transition: transform .1s; }
   table.hm td.click:hover { transform: scale(1.08); outline: 1px solid var(--gold); }
   .hint { color: var(--gold); font-size: 12px; margin: -6px 0 10px; }
+  /* interruttore Mazzi / Colori (classifica e mazzo contro mazzo) */
+  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .sec-head h2 { margin: 0; }
+  .vista-sw { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: rgba(255,255,255,.03); flex: none; }
+  .vista-sw button { border: 0; background: none; color: var(--muted, #9aa3b2); font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
+  .vista-sw button.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); font-weight: 600; }
+  .col-mazzi { font-size: 11px; color: var(--muted, #9aa3b2); margin-top: 3px; white-space: normal; }
   footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
   .err { color: var(--bad); }
   .loading { color: var(--muted); text-align: center; padding: 30px; }
@@ -123,15 +130,15 @@
   </div>
 
   <section>
-    <h2>Classifica dei mazzi</h2>
-    <p class="sub">Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto.</p>
-    <p class="hint">👆 Tocca il nome di un mazzo per vedere le sue liste.</p>
+    <div class="sec-head"><h2 id="t-classifica">Classifica dei mazzi</h2><div class="vista-sw" data-per="classifica" role="group" aria-label="Raggruppa per"><button data-v="mazzi">Mazzi</button><button data-v="colori">Colori</button></div></div>
+    <p class="sub" id="s-classifica">Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto.</p>
+    <p class="hint" id="h-classifica">👆 Tocca il nome di un mazzo per vedere le sue liste.</p>
     <div id="classifica" class="loading">…</div>
   </section>
 
   <section>
-    <h2>Mazzo contro mazzo</h2>
-    <p class="sub">Ogni casella: quanto vince il mazzo della riga contro quello della colonna, e sotto il risultato (vinte–perse).</p>
+    <div class="sec-head"><h2 id="t-matrice">Mazzo contro mazzo</h2><div class="vista-sw" data-per="matrice" role="group" aria-label="Raggruppa per"><button data-v="mazzi">Mazzi</button><button data-v="colori">Colori</button></div></div>
+    <p class="sub" id="s-matrice">Ogni casella: quanto vince il mazzo della riga contro quello della colonna, e sotto il risultato (vinte–perse).</p>
     <p class="hint">👆 Tocca una casella colorata per vedere tutti i match e i commenti di quel matchup.</p>
     <div class="scroll" id="matrice"></div>
     <div class="legend">
@@ -321,6 +328,7 @@ function render(registro, mazziRows) {
   }
   t.append(thead, tbody);
   document.getElementById("matrice").replaceChildren(t);
+  vistaColori(M, mazzi);
 
   // tester
   const tt = el("table", { class: "list" }, el("thead", {}, el("tr", {}, ["Tester", "Partite", "Vinte–perse", "%"].map((h) => el("th", {}, h)))));
@@ -362,6 +370,110 @@ function render(registro, mazziRows) {
 }
 
 
+// ===== Vista per colore (classifica e mazzo contro mazzo) =====
+// Interruttore Mazzi/Colori in alto a destra delle due schede (richiesta di Dome, 21/12/2026). Scelta ricordata nel browser.
+// Colore di un mazzo = lo stesso delle pill (maggioranza delle liste, altrimenti prima parola del nome).
+// Le partite tra due mazzi dello stesso colore non contano (come i mirror nella vista per mazzo).
+const ORDINE_COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "ROSSO", "VIOLA", "INCOLORE"];
+const VISTA = { classifica: "mazzi", matrice: "mazzi" };
+try { Object.assign(VISTA, JSON.parse(localStorage.getItem("vh-vista-colori") || "{}")); } catch (e) {}
+const coloreDi = (m) => { const a = ARCH.get(m); return String(a && a.colore ? a.colore : (String(m).split(" ")[0] || "")).toUpperCase(); };
+const nomeColore = (c) => c.charAt(0) + c.slice(1).toLowerCase();
+const pillColore = (c) => el("span", { class: "pill", style: `--c:var(--${c.toLowerCase()}, #888)` }, nomeColore(c));
+const TESTI = {
+  classifica: { mazzi: ["Classifica dei mazzi", "Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto."],
+    colori: ["Classifica dei colori", "Partite vinte dai mazzi di ogni colore contro i mazzi degli altri colori (le partite tra mazzi dello stesso colore non contano). La linea al centro è il 50%."] },
+  matrice: { mazzi: ["Mazzo contro mazzo", "Ogni casella: quanto vince il mazzo della riga contro quello della colonna, e sotto il risultato (vinte–perse)."],
+    colori: ["Colore contro colore", "Ogni casella: quanto vincono i mazzi del colore della riga contro quelli del colore della colonna, e sotto il risultato (vinte–perse)."] },
+};
+function aggiornaInterruttori() {
+  for (const k of ["classifica", "matrice"]) {
+    document.querySelectorAll(`.vista-sw[data-per="${k}"] button`).forEach((b) => { b.classList.toggle("on", b.dataset.v === VISTA[k]); b.setAttribute("aria-pressed", b.dataset.v === VISTA[k]); });
+    document.getElementById("t-" + k).textContent = TESTI[k][VISTA[k]][0];
+    document.getElementById("s-" + k).textContent = TESTI[k][VISTA[k]][1];
+  }
+  document.getElementById("h-classifica").style.display = VISTA.classifica === "colori" ? "none" : "";
+}
+document.querySelectorAll(".vista-sw button").forEach((b) => b.addEventListener("click", () => {
+  const k = b.closest(".vista-sw").dataset.per; if (VISTA[k] === b.dataset.v) return;
+  VISTA[k] = b.dataset.v;
+  try { localStorage.setItem("vh-vista-colori", JSON.stringify(VISTA)); } catch (e) {}
+  if (ultimiDati) render(...ultimiDati); else aggiornaInterruttori();
+}));
+aggiornaInterruttori();
+function vistaColori(M, mazzi) {
+  aggiornaInterruttori();
+  if (VISTA.classifica !== "colori" && VISTA.matrice !== "colori") return;
+  const colori = ORDINE_COLORI.filter((c) => mazzi.some((m) => coloreDi(m) === c));
+  for (const m of mazzi) { const c = coloreDi(m); if (!colori.includes(c)) colori.push(c); }
+  const perColore = new Map(colori.map((c) => [c, mazzi.filter((m) => coloreDi(m) === c)]));
+  const tot = new Map(colori.map((c) => [c, { c, v: 0, p: 0 }])), cc = new Map();
+  for (const r of M) {
+    const a = coloreDi(r.m1), b = coloreDi(r.m2);
+    if (a === b) continue;
+    for (const [x, y, vx, vy] of [[a, b, r.v1, r.v2], [b, a, r.v2, r.v1]]) {
+      if (!tot.has(x)) tot.set(x, { c: x, v: 0, p: 0 });
+      tot.get(x).v += vx; tot.get(x).p += vy;
+      const k = x + "|" + y; if (!cc.has(k)) cc.set(k, { v: 0, p: 0 }); cc.get(k).v += vx; cc.get(k).p += vy;
+    }
+  }
+  if (VISTA.classifica === "colori") {
+    const box = document.getElementById("classifica"); box.className = ""; box.replaceChildren();
+    const cl = [...tot.values()].map((d) => ({ ...d, n: d.v + d.p, r: d.v + d.p ? d.v / (d.v + d.p) : null }));
+    const gioc = cl.filter((d) => d.n).sort((a, b) => b.r - a.r || b.n - a.n), mai = cl.filter((d) => !d.n).map((d) => nomeColore(d.c));
+    let rank = 0, prev = null;
+    gioc.forEach((d, i) => {
+      if (d.r !== prev) { rank = i + 1; prev = d.r; }
+      const col = `var(--${d.c.toLowerCase()}, #888)`;
+      const fill = el("div", { class: "fill", style: `width:${Math.max(2, d.r * 100)}%;background:linear-gradient(90deg, color-mix(in srgb, ${col} 55%, transparent), ${col})` });
+      box.append(el("div", { class: "bar-row" },
+        el("div", { class: "pos" + (rank <= 3 ? " top" : "") }, rank),
+        el("div", {}, pillColore(d.c), el("div", { class: "col-mazzi" }, (perColore.get(d.c) || []).join(", "))),
+        el("div", { class: "track" }, fill, el("div", { class: "mid" })),
+        el("div", { class: "rec" }, el("b", {}, pct(d.r)), " ", `${d.v}–${d.p}`)));
+    });
+    if (!gioc.length) box.append(el("p", { class: "sub" }, "Ancora nessuna partita tra colori diversi."));
+    if (mai.length) box.append(el("div", { class: "mai" }, "Mai giocati: ", mai.join(", ")));
+  }
+  if (VISTA.matrice === "colori") {
+    const stile = (c) => `color:color-mix(in srgb, var(--${c.toLowerCase()}, #888) 80%, white)`;
+    const t = el("table", { class: "hm" });
+    const thead = el("thead", {}, el("tr", {}, el("th"), colori.map((c) => el("th", { style: stile(c), title: (perColore.get(c) || []).join(", ") }, nomeColore(c)))));
+    const tbody = el("tbody");
+    for (const a of colori) {
+      const tr = el("tr", {}, el("th", { style: stile(a), title: (perColore.get(a) || []).join(", ") }, nomeColore(a)));
+      for (const b of colori) {
+        if (a === b) { tr.append(el("td", { class: "self" })); continue; }
+        const x = cc.get(a + "|" + b);
+        if (!x) { tr.append(el("td", { class: "empty" }, "·")); continue; }
+        const p = x.v / (x.v + x.p);
+        const td = el("td", { class: "click", style: `background:${heat(p)}`, title: `${nomeColore(a)} contro ${nomeColore(b)}: ${x.v}–${x.p} – tocca per i dettagli` }, el("div", {}, pct(p)), el("div", { class: "r" }, `${x.v}–${x.p}`));
+        td.addEventListener("click", () => apriColori(a, b, M));
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    t.append(thead, tbody);
+    document.getElementById("matrice").replaceChildren(t);
+  }
+}
+// pannello con tutti i match tra due colori (come apriMatchup, con il nome dei mazzi in ogni match)
+function apriColori(a, b, M) {
+  const lista = M.filter((r) => (coloreDi(r.m1) === a && coloreDi(r.m2) === b) || (coloreDi(r.m1) === b && coloreDi(r.m2) === a))
+    .map((r) => coloreDi(r.m1) === a ? { ...r } : { ...r, m1: r.m2, p1: r.p2, m2: r.m1, p2: r.p1, v1: r.v2, v2: r.v1 })
+    .reverse();
+  const V = lista.reduce((s, r) => s + r.v1, 0), P = lista.reduce((s, r) => s + r.v2, 0);
+  const box = document.getElementById("modal");
+  const chiudi = el("button", { class: "modal-close", "aria-label": "Chiudi" }, "✕");
+  chiudi.addEventListener("click", chiudiModal);
+  box.replaceChildren(
+    el("div", { class: "modal-head" }, pillColore(a), el("span", { class: "vs" }, "vs"), pillColore(b), chiudi),
+    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${lista.length} match · ${pct(V / (V + P))} per ${nomeColore(a)}`)),
+    ...lista.map((r) => el("div", { class: "item" },
+      el("div", { class: "top" }, el("span", { class: "d" }, fmtData(r.data)), pillMazzo(r.m1), pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), pillMazzo(r.m2), pillTester(r.p2)),
+      el("div", { class: "com" + ((r.com || r.carte) ? "" : " none") }, [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ") || "Nessun commento"))));
+  document.getElementById("modal-bg").classList.add("open");
+}
 function apriMatchup(a, b, M) {
   const lista = M.filter((r) => (r.m1 === a && r.m2 === b) || (r.m1 === b && r.m2 === a))
     .map((r) => r.m1 === a ? { ...r } : { ...r, m1: r.m2, p1: r.p2, m2: r.m1, p2: r.p1, v1: r.v2, v2: r.v1 })
