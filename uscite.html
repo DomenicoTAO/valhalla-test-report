@@ -62,6 +62,7 @@
   .card .cap b { color: var(--fg); font-weight: 500; }
   .card .nota { font-size: 11px; margin-top: 2px; color: var(--gold); }
   .card.vecchia .img { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+  .riga-colore { margin-top: 14px; }
   .empty { color: var(--muted); font-size: 14px; padding: 10px 0; }
   /* controllo */
   .codici { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -252,7 +253,12 @@ function disegna() {
         if (!b.carte.length) continue;
         sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, b.carte.map(cartaEl)));
       }
-    } else if (carte.length) sez.append(el("div", { class: "grid", style: "margin-top:14px" }, ordinaColore(carte).map(cartaEl)));
+    } else if (carte.length) {
+      // a capo tra un colore e l'altro (richiesta di Dome): una griglia per colore, senza titoli
+      const perColore = new Map();
+      for (const c of ordinaColore(carte)) { if (!perColore.has(c.colore)) perColore.set(c.colore, []); perColore.get(c.colore).push(c); }
+      for (const arr of perColore.values()) sez.append(el("div", { class: "grid riga-colore" }, arr.map(cartaEl)));
+    }
     if (!carte.length && !sconosciuti.length) sez.append(el("div", { class: "empty" }, "Nessuna carta in questa uscita."));
     out.push(sez);
   }
