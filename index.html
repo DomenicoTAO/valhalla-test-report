@@ -107,6 +107,8 @@
   .vista-sw { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: rgba(255,255,255,.03); flex: none; }
   .vista-sw button { border: 0; background: none; color: var(--muted, #9aa3b2); font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
   .vista-sw button.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); font-weight: 600; }
+  .hm.colori { margin: 0 auto; } /* vista per colore: griglia centrata (richiesta di Dome) */
+  table.hm.colori thead th { height: 70px; }
   .col-mazzi { font-size: 11px; color: var(--muted, #9aa3b2); margin-top: 3px; white-space: normal; }
   footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
   .err { color: var(--bad); }
@@ -437,7 +439,7 @@ function vistaColori(M, mazzi) {
   }
   if (VISTA.matrice === "colori") {
     const stile = (c) => `color:color-mix(in srgb, var(--${c.toLowerCase()}, #888) 80%, white)`;
-    const t = el("table", { class: "hm" });
+    const t = el("table", { class: "hm colori" });
     const thead = el("thead", {}, el("tr", {}, el("th"), colori.map((c) => el("th", { style: stile(c), title: (perColore.get(c) || []).join(", ") }, nomeColore(c)))));
     const tbody = el("tbody");
     for (const a of colori) {
