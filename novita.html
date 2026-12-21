@@ -110,7 +110,9 @@ function parseCSV(text) {
   const [head = [], ...body] = rows;
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()])));
 }
-const thumb = (id, w = 400) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
+// v = numero di correzioni della carta: cambia di poco la larghezza richiesta, così l'indirizzo è nuovo
+// e Google e il browser non mostrano l'anteprima vecchia di un file sostituito con lo stesso ID
+const thumb = (id, w = 400, v = 0) => `https://drive.google.com/thumbnail?sz=w${w + (v || 0)}&id=${id}`;
 const idDrive = (s) => { s = String(s || "").trim(); const m = s.match(/(?:\/d\/|[?&]id=)([\w-]{20,})/); return m ? m[1] : s; };
 // data AAAA-MM-GG (anche GG/MM/AAAA) -> "21 dicembre 2026" e chiave ordinabile
 function leggiData(s) {
@@ -120,16 +122,19 @@ function leggiData(s) {
   return { k: s || "0", t: s || "Senza data" };
 }
 
-let PER_ID = new Map(), VECCHIE = new Map(), NOVITA = [];
+let PER_ID = new Map(), VECCHIE = new Map(), NOVITA = [], CORREZIONI = new Map();
 function prepara(righeCarte, righeNovita, righeVecchie) {
-  PER_ID = new Map(righeCarte.filter((r) => r.id).map((r) => [r.id.toUpperCase(), { id: r.id.toUpperCase(), nome: r.nome, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase() }]));
+  PER_ID = new Map(righeCarte.filter((r) => r.id).map((r, k) => [r.id.toUpperCase(), { id: r.id.toUpperCase(), nome: r.nome, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(), ordine: k }]));
   VECCHIE = new Map(righeVecchie.filter((r) => r.Codice).map((r) => [r.Codice.toUpperCase(), { id: r.Codice.toUpperCase(), nome: r.Nome, png: idDrive(r.Immagine) }]));
-  NOVITA = righeNovita.filter((r) => r.Codice).map((r, i) => ({ i, data: leggiData(r.Data), codice: r.Codice.toUpperCase(), nome: r.Nome, cosa: r["Cosa cambia"] || "",
+  CORREZIONI = new Map();
+  for (const r of righeNovita) if (r.Codice) { const k = r.Codice.toUpperCase(); CORREZIONI.set(k, (CORREZIONI.get(k) || 0) + 1); }
+  // le correzioni di sola impaginazione non si mostrano (scelta di Dome)
+  NOVITA = righeNovita.filter((r) => r.Codice && !/impaginazione/i.test(r["Cosa cambia"] || "")).map((r, i) => ({ i, data: leggiData(r.Data), codice: r.Codice.toUpperCase(), nome: r.Nome, cosa: r["Cosa cambia"] || "",
     nuova: /nuov/i.test(r.Tipo || ""), prima: String(r["Immagine prima"] ?? r["Versione vecchia"] ?? "").trim() }));
 }
 
 function cartaEl(c, etichetta, prima) {
-  const img = c.png ? el("img", { loading: "lazy", alt: c.nome || c.id, src: thumb(c.png) }) : null;
+  const img = c.png ? el("img", { loading: "lazy", alt: c.nome || c.id, src: thumb(c.png, 400, c.v) }) : null;
   const box = el("div", { class: "card" + (prima ? " prima" : ""), style: `--c:var(--${(c.colore || "incolore").toLowerCase()}, #888)` },
     el("div", { class: "img" }, el("div", { class: "ph" }, c.nome || c.id), img), el("div", { class: "cap" }, etichetta));
   if (img) img.addEventListener("load", () => box.classList.add("caricata"));
@@ -137,7 +142,7 @@ function cartaEl(c, etichetta, prima) {
   return box;
 }
 function zoom(c, etichetta) {
-  $("zoom").replaceChildren(c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || c.id }) : null, el("div", { class: "t" }, c.nome || c.id), el("div", { class: "s" }, etichetta));
+  $("zoom").replaceChildren(c.png ? el("img", { src: thumb(c.png, 900, c.v), alt: c.nome || c.id }) : null, el("div", { class: "t" }, c.nome || c.id), el("div", { class: "s" }, etichetta));
   $("zoom-bg").classList.add("open");
 }
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
@@ -154,9 +159,10 @@ function immaginePrima(n) {
 function disegna() {
   const box = $("contenuto");
   if (!NOVITA.length) { box.replaceChildren(el("div", { class: "stato" }, "Ancora nessuna novità.")); return; }
-  // dal giorno più recente; nello stesso giorno, prima le righe scritte per ultime
+  // dal giorno più recente; nello stesso giorno nell'ordine della scheda KODULAR (scelta di Dome)
   const giorni = new Map();
-  for (const n of NOVITA.slice().sort((a, b) => b.data.k.localeCompare(a.data.k) || b.i - a.i)) {
+  const ordineK = (n) => (PER_ID.get(n.codice) || { ordine: 1e9 }).ordine;
+  for (const n of NOVITA.slice().sort((a, b) => b.data.k.localeCompare(a.data.k) || ordineK(a) - ordineK(b) || b.i - a.i)) {
     if (!giorni.has(n.data.k)) giorni.set(n.data.k, { t: n.data.t, voci: [] });
     giorni.get(n.data.k).voci.push(n);
   }
@@ -166,7 +172,8 @@ function disegna() {
     const sez = el("section", { class: "giorno" }, el("h2", {}, g.t),
       el("div", { class: "sub" }, [nAgg && `${nAgg} ${nAgg === 1 ? "carta aggiornata" : "carte aggiornate"}`, nNuove && `${nNuove} ${nNuove === 1 ? "carta nuova" : "carte nuove"}`].filter(Boolean).join(" · ")));
     for (const n of g.voci) {
-      const att = PER_ID.get(n.codice) || { id: n.codice, nome: n.nome, colore: "INCOLORE" };
+      const base = PER_ID.get(n.codice) || { id: n.codice, nome: n.nome, colore: "INCOLORE" };
+      const att = { ...base, v: CORREZIONI.get(n.codice) || 0 };
       const vec = immaginePrima(n);
       // il "dopo" è l'immagine attuale, ma se la stessa carta è stata corretta di nuovo più tardi è il "prima" della correzione successiva
       const succ = NOVITA.filter((x) => x.codice === n.codice && immaginePrima(x) && (x.data.k > n.data.k || (x.data.k === n.data.k && x.i > n.i)))
