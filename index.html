@@ -32,6 +32,10 @@
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
   .grid2 section { margin-bottom: 0; }
+  /* Tester stretta, "Chi ha giocato cosa" con tutto il resto (richiesta di Dome, 21/12/2026) */
+  .grid2.tester-grid { grid-template-columns: minmax(0, 1fr); }
+  #tester th { white-space: nowrap; }
+  @media (min-width: 900px) { .grid2.tester-grid { grid-template-columns: minmax(340px, 1fr) minmax(0, 2fr); } }
   .scroll { overflow-x: auto; }
   /* classifica */
   .bar-row { display: grid; grid-template-columns: 28px minmax(120px, 210px) 1fr 86px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -137,7 +141,7 @@
     </div>
   </section>
 
-  <div class="grid2">
+  <div class="grid2 tester-grid">
     <section>
       <h2>Tester</h2>
       <p class="sub">Partite giocate e vinte da ciascuno, mirror compresi.</p>
