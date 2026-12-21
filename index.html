@@ -12,7 +12,7 @@
     --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
     --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0; --incolore: #a8b0bd;
     --azzurro: #9fd8ef; --rosa: #e8489c; --grigio: #9a9a9a; /* colori dei file delle icone dei regni (azzurro, rosa, grigio) */
-    --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd;
+    --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd; --altro: #d9a05b;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #24304a 0%, var(--bg) 60%); color: var(--fg);
@@ -164,7 +164,7 @@
 <script>
 const SHEET = "1DnR1ElGDyMdPvU7h4JnhxV_8b7RhPrBHXRakjdatPfA";
 const csvUrl = (sheet) => `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&t=${Date.now()}`;
-const TESTER = ["Dome", "Marco", "Fabri"];
+const TESTER = ["Dome", "Marco", "Fabri", "Altro"];
 
 function parseCSV(text) {
   const rows = []; let row = [], cell = "", q = false;
