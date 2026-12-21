@@ -209,7 +209,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg
 const formatoDaURL = () => { const f = (new URLSearchParams(location.search).get("f") || FORMATI[0]).toUpperCase(); return FORMATI.includes(f) ? f : FORMATI[0]; };
 // nella LCG niente codici sotto le carte e carte ordinate per colore (scelta di Dome)
 const conCodici = () => formato !== "LCG";
-const ordinaColore = (arr) => arr.slice().sort((a, b) => (a.token - b.token) || (COLORI.indexOf(a.colore) - COLORI.indexOf(b.colore)) || 0);
+// tutta l'uscita in un'unica griglia ordinata per colore (token e VCM compresi); a parità di colore resta l'ordine della scheda (gruppi, poi carte singole)
+const ordinaColore = (arr) => arr.map((c, i) => [c, i]).sort(([a, i], [b, j]) => (COLORI.indexOf(a.colore) - COLORI.indexOf(b.colore)) || i - j).map(([c]) => c);
 let formato = formatoDaURL();
 document.querySelectorAll(".sw a").forEach((a) => a.addEventListener("click", (e) => {
   e.preventDefault(); if (a.dataset.f === formato) return;
@@ -246,10 +247,12 @@ function disegna() {
         return el("span", { class: "pill", style: `--c:var(--${col.length === 1 ? col[0].toLowerCase() : "gold"}, #888)` }, `${NOME_GRUPPO(g)}`);
       })) : null);
     if (sconosciuti.length) sez.append(el("p", { class: "sub", style: "color:#f0a29d" }, "Codici non trovati: ", sconosciuti.join(", ")));
-    for (const b of blocchi) {
-      if (!b.carte.length) continue;
-      sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, (conCodici() ? b.carte : ordinaColore(b.carte)).map(cartaEl)));
-    }
+    if (conCodici()) {
+      for (const b of blocchi) {
+        if (!b.carte.length) continue;
+        sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, b.carte.map(cartaEl)));
+      }
+    } else if (carte.length) sez.append(el("div", { class: "grid", style: "margin-top:14px" }, ordinaColore(carte).map(cartaEl)));
     if (!carte.length && !sconosciuti.length) sez.append(el("div", { class: "empty" }, "Nessuna carta in questa uscita."));
     out.push(sez);
   }
