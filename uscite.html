@@ -91,7 +91,7 @@
     <h1>VALHALLA</h1>
     <span class="tag">Uscite</span>
     <div class="nav">
-      <div class="sw" role="group" aria-label="Formato"><a href="?f=LCG" data-f="LCG">LCG</a><a href="?f=GACHA" data-f="GACHA">GACHA</a></div>
+      <div class="sw" role="group" aria-label="Formato"><a href="?f=GACHA" data-f="GACHA">GACHA</a><a href="?f=LCG" data-f="LCG">LCG</a></div>
       <a class="btn" href="deckbuilder.html">🃏 <span class="lungo">Deckbuilder</span></a>
       <a class="btn" href="./">📊 <span class="lungo">Matchup</span></a>
     </div>
@@ -108,7 +108,7 @@
 const FOGLIO = "198pW3C_csCRIBGr-4LxTTXCIt4IEmN2Hdw0It_pelK8";
 const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
 const schedaCSV = (nome) => `https://docs.google.com/spreadsheets/d/${FOGLIO}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nome)}`;
-const FORMATI = ["LCG", "GACHA"];
+const FORMATI = ["GACHA", "LCG"]; // GACHA prima di LCG (scelta di Dome)
 const COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "VIOLA", "INCOLORE"];
 
 const $ = (id) => document.getElementById(id);
@@ -187,10 +187,12 @@ function cartaEl(c) {
   const img = el("img", { loading: "lazy", alt: c.nome || c.id, src: c.png ? thumb(c.png) : null });
   const box = el("div", { class: "card" + (c.vecchia ? " vecchia" : ""), style: `--c:var(--${(c.colore || "incolore").toLowerCase()}, #888)`, title: `${c.nome} · ${c.id}` },
     el("div", { class: "img" }, el("div", { class: "ph" }, c.nome || c.id), c.png ? img : null),
-    el("div", { class: "cap" }, el("b", {}, c.id), el("span", {}, c.vecchia ? "" : c.token ? "token" : c.alt ? "alt art" : "")),
-    c.vecchia ? el("div", { class: "nota" }, `versione vecchia → ${c.sostituita}`) : null);
+    conCodici() ? el("div", { class: "cap" }, el("b", {}, c.id), el("span", {}, c.vecchia ? "" : c.token ? "token" : c.alt ? "alt art" : ""))
+      : (c.token || c.alt) && !c.vecchia ? el("div", { class: "cap" }, el("span", {}, c.token ? "token" : "alt art")) : null,
+    c.vecchia ? el("div", { class: "nota" }, conCodici() ? `versione vecchia → ${c.sostituita}` : "versione vecchia") : null);
   img.addEventListener("load", () => box.classList.add("caricata"));
   box.addEventListener("click", () => zoom(c));
+  if (!conCodici()) box.title = c.nome || "";
   return box;
 }
 function zoom(c) {
@@ -198,13 +200,16 @@ function zoom(c) {
   z.replaceChildren(
     c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || c.id }) : null,
     el("div", { class: "t" }, c.nome || c.id),
-    el("div", { class: "s" }, [c.id, c.vecchia ? `versione vecchia, sostituita da ${c.sostituita}` : c.token ? "token" : c.alt ? "alt art" : "", c.colore && c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · ")));
+    el("div", { class: "s" }, [conCodici() ? c.id : "", c.vecchia ? (conCodici() ? `versione vecchia, sostituita da ${c.sostituita}` : "versione vecchia") : c.token ? "token" : c.alt ? "alt art" : "", c.colore && c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · ")));
   $("zoom-bg").classList.add("open");
 }
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
 
-const formatoDaURL = () => { const f = (new URLSearchParams(location.search).get("f") || "LCG").toUpperCase(); return FORMATI.includes(f) ? f : "LCG"; };
+const formatoDaURL = () => { const f = (new URLSearchParams(location.search).get("f") || FORMATI[0]).toUpperCase(); return FORMATI.includes(f) ? f : FORMATI[0]; };
+// nella LCG niente codici sotto le carte e carte ordinate per colore (scelta di Dome)
+const conCodici = () => formato !== "LCG";
+const ordinaColore = (arr) => arr.slice().sort((a, b) => (a.token - b.token) || (COLORI.indexOf(a.colore) - COLORI.indexOf(b.colore)) || 0);
 let formato = formatoDaURL();
 document.querySelectorAll(".sw a").forEach((a) => a.addEventListener("click", (e) => {
   e.preventDefault(); if (a.dataset.f === formato) return;
@@ -243,13 +248,13 @@ function disegna() {
     if (sconosciuti.length) sez.append(el("p", { class: "sub", style: "color:#f0a29d" }, "Codici non trovati: ", sconosciuti.join(", ")));
     for (const b of blocchi) {
       if (!b.carte.length) continue;
-      sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, b.carte.map(cartaEl)));
+      sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, (conCodici() ? b.carte : ordinaColore(b.carte)).map(cartaEl)));
     }
     if (!carte.length && !sconosciuti.length) sez.append(el("div", { class: "empty" }, "Nessuna carta in questa uscita."));
     out.push(sez);
   }
   out.push(controllo(calcolate));
-  box.replaceChildren(...out);
+  box.replaceChildren(...out.filter(Boolean));
 }
 
 // controllo della compilazione: carte in più uscite, codici sconosciuti, carte non ancora uscite in questo formato
@@ -262,15 +267,16 @@ function controllo(calcolate) {
   const sconosciuti = calcolate.flatMap((x) => x.sconosciuti.map((s) => `${s} (uscita ${x.u.n || x.u.nome})`));
   const mancano = CARTE.filter((c) => !dove.has(c.id) && !dove.has(c.id + "#"));
   const perTipo = { carta: [], alt: [], token: [] };
-  for (const c of mancano) perTipo[c.token ? "token" : c.alt ? "alt" : "carta"].push(c);
+  for (const c of mancano) { if (c.token && /^Z\d/.test(c.id)) continue; perTipo[c.token ? "token" : c.alt ? "alt" : "carta"].push(c); }
   const lista = (arr) => el("div", { class: "codici" }, arr.map((c) => el("span", { title: c.nome }, c.id)));
+  // si mostrano solo i controlli con qualcosa da sistemare (i controlli superati restano nascosti, scelta di Dome)
   const s = el("section", {}, el("h2", {}, "Controllo"), el("p", { class: "sub" }, `Per aiutarti a compilare la scheda USCITE del formato ${formato}.`));
-  s.append(el("h3", {}, "Codici non trovati"), sconosciuti.length ? el("div", { class: "codici" }, sconosciuti.map((x) => el("span", { class: "err" }, x))) : el("div", { class: "sub ok" }, "Nessuno ✓"));
-  s.append(el("h3", {}, "Carte in più di un'uscita"), doppie.length ? el("div", { class: "codici" }, doppie.map(([id, d]) => el("span", { class: "err" }, `${id} (uscite ${d.join(", ")})`))) : el("div", { class: "sub ok" }, "Nessuna ✓"));
-  for (const [t, nome] of [["carta", "Carte non ancora uscite"], ["alt", "Alt art non ancora uscite"], ["token", "Token non ancora usciti"]]) {
-    s.append(el("h3", {}, nome, el("span", { class: "n" }, perTipo[t].length)), perTipo[t].length ? lista(perTipo[t]) : el("div", { class: "sub ok" }, "Tutte uscite ✓"));
-  }
-  return s;
+  let righe = 0;
+  if (sconosciuti.length) { righe++; s.append(el("h3", {}, "Codici non trovati"), el("div", { class: "codici" }, sconosciuti.map((x) => el("span", { class: "err" }, x)))); }
+  if (doppie.length) { righe++; s.append(el("h3", {}, "Carte in più di un'uscita"), el("div", { class: "codici" }, doppie.map(([id, d]) => el("span", { class: "err" }, `${id} (uscite ${d.join(", ")})`)))); }
+  const voci = [["carta", "Carte non ancora uscite"], ["alt", "Alt art non ancora uscite"], ["token", "Token non ancora usciti"]].filter(([t]) => !(t === "alt" && formato === "LCG"));
+  for (const [t, nome] of voci) if (perTipo[t].length) { righe++; s.append(el("h3", {}, nome, el("span", { class: "n" }, perTipo[t].length)), lista(perTipo[t])); }
+  return righe ? s : null;
 }
 
 async function testo(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(r.status); return r.text(); }
