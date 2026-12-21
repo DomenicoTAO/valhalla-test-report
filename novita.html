@@ -83,7 +83,9 @@
 <script>
 // ===== Novità: carte aggiornate o nuove (richiesta di Dome del 21/12/2026) =====
 // Le righe della scheda NOVITÀ le scrive l'attività programmata del controllo carte, a fine giro.
-// La versione vecchia (prima) viene dalla scheda VERSIONI VECCHIE (copia del JPG nella cartella Drive "VALHALLA STORICO CARTE").
+// "Immagine prima" (colonna F): l'immagine prima della correzione. Può essere un codice della scheda VERSIONI VECCHIE
+// (versioni davvero uscite, es. ST4-09C-V1) oppure il link/ID del JPG copiato dall'attività nella cartella Drive
+// "VALHALLA STORICO CARTE" (correzioni, file <codice>-<AAAAMMGG>-<HHMM>.jpg).
 const FOGLIO = "198pW3C_csCRIBGr-4LxTTXCIt4IEmN2Hdw0It_pelK8";
 const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
 const schedaCSV = (nome) => `https://docs.google.com/spreadsheets/d/${FOGLIO}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nome)}`;
@@ -123,7 +125,7 @@ function prepara(righeCarte, righeNovita, righeVecchie) {
   PER_ID = new Map(righeCarte.filter((r) => r.id).map((r) => [r.id.toUpperCase(), { id: r.id.toUpperCase(), nome: r.nome, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase() }]));
   VECCHIE = new Map(righeVecchie.filter((r) => r.Codice).map((r) => [r.Codice.toUpperCase(), { id: r.Codice.toUpperCase(), nome: r.Nome, png: idDrive(r.Immagine) }]));
   NOVITA = righeNovita.filter((r) => r.Codice).map((r, i) => ({ i, data: leggiData(r.Data), codice: r.Codice.toUpperCase(), nome: r.Nome, cosa: r["Cosa cambia"] || "",
-    nuova: /nuov/i.test(r.Tipo || ""), vecchia: String(r["Versione vecchia"] || "").toUpperCase() }));
+    nuova: /nuov/i.test(r.Tipo || ""), prima: String(r["Immagine prima"] ?? r["Versione vecchia"] ?? "").trim() }));
 }
 
 function cartaEl(c, etichetta, prima) {
@@ -141,6 +143,14 @@ function zoom(c, etichetta) {
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
 
+// codice di VERSIONI VECCHIE oppure link/ID di un'immagine su Drive
+function immaginePrima(n) {
+  if (!n.prima) return null;
+  const v = VECCHIE.get(n.prima.toUpperCase());
+  if (v) return v;
+  const id = idDrive(n.prima);
+  return /^[\w-]{20,}$/.test(id) ? { png: id } : null;
+}
 function disegna() {
   const box = $("contenuto");
   if (!NOVITA.length) { box.replaceChildren(el("div", { class: "stato" }, "Ancora nessuna novità.")); return; }
@@ -157,9 +167,13 @@ function disegna() {
       el("div", { class: "sub" }, [nAgg && `${nAgg} ${nAgg === 1 ? "carta aggiornata" : "carte aggiornate"}`, nNuove && `${nNuove} ${nNuove === 1 ? "carta nuova" : "carte nuove"}`].filter(Boolean).join(" · ")));
     for (const n of g.voci) {
       const att = PER_ID.get(n.codice) || { id: n.codice, nome: n.nome, colore: "INCOLORE" };
-      const vec = n.vecchia && VECCHIE.get(n.vecchia);
+      const vec = immaginePrima(n);
+      // il "dopo" è l'immagine attuale, ma se la stessa carta è stata corretta di nuovo più tardi è il "prima" della correzione successiva
+      const succ = NOVITA.filter((x) => x.codice === n.codice && immaginePrima(x) && (x.data.k > n.data.k || (x.data.k === n.data.k && x.i > n.i)))
+        .sort((a, b) => a.data.k.localeCompare(b.data.k) || a.i - b.i)[0];
+      const dopo = succ ? { ...att, png: immaginePrima(succ).png } : att;
       const carte = vec && vec.png
-        ? [cartaEl({ ...vec, colore: att.colore, nome: vec.nome || att.nome }, "prima", true), el("span", { class: "freccia" }, "→"), cartaEl(att, "dopo")]
+        ? [cartaEl({ ...att, png: vec.png, nome: vec.nome || att.nome }, "prima", true), el("span", { class: "freccia" }, "→"), cartaEl(dopo, "dopo")]
         : [cartaEl(att, n.nuova ? "nuova" : "ora")];
       sez.append(el("div", { class: "novita" }, el("div", { class: "carte" }, carte),
         el("div", { class: "testo" },
