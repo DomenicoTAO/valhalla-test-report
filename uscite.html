@@ -43,6 +43,9 @@
   .indice { display: flex; flex-wrap: wrap; gap: 8px; margin: -18px -16px 14px; padding: 10px 16px;
             position: sticky; top: var(--hh, 64px); z-index: 25; background: rgba(15,18,24,.92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
             border-bottom: 1px solid var(--line); }
+  /* una sola riga che scorre in orizzontale (scelta di Dome per il telefono) */
+  .indice { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .indice a { flex: none; white-space: nowrap; }
   .indice a { text-decoration: none; color: var(--fg); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
   .indice a:hover { border-color: var(--gold); }
   .indice a b { color: var(--gold); margin-right: 4px; }
