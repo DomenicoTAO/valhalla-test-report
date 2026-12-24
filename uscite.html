@@ -180,6 +180,8 @@ function prepara(righeCarte, righeUscite, righeVecchie) {
   USCITE = righeUscite.filter((r) => r.Formato && (r["Nome uscita"] || r.Gruppi || r["Carte singole"])).map((r, i) => ({
     i, formato: r.Formato.toUpperCase().trim(), n: Number(String(r["N°"] || "").replace(",", ".")) || 0, nome: r["Nome uscita"] || "",
     gruppi: codici(r.Gruppi), singole: codici(r["Carte singole"]),
+    // colonna F "Segnalazioni" (menu Abilitata/Disabilitata, scelta di Dome 24/12/2026): vuota = abilitata
+    segnala: !/disabilit/i.test(r.Segnalazioni || ""),
   }));
 }
 
@@ -206,7 +208,7 @@ function carteUscita(u) {
   return { blocchi, tutte: blocchi.flatMap((b) => b.carte), sconosciuti };
 }
 
-function cartaEl(c) {
+function cartaEl(c, u) {
   const img = el("img", { loading: "lazy", alt: c.nome || c.id, src: c.png ? thumb(c.png) : null });
   const box = el("div", { class: "card" + (c.vecchia ? " vecchia" : ""), style: `--c:var(--${(c.colore || "incolore").toLowerCase()}, #888)`, title: `${c.nome} · ${c.id}` },
     el("div", { class: "img" }, el("div", { class: "ph" }, c.nome || c.id), c.png ? img : null),
@@ -214,7 +216,7 @@ function cartaEl(c) {
       : (c.token || c.alt) && !c.vecchia ? el("div", { class: "cap" }, el("span", {}, c.token ? "token" : "alt art")) : null,
     c.vecchia ? el("div", { class: "nota" }, conCodici() ? `versione vecchia → ${c.sostituita}` : "versione vecchia") : null);
   img.addEventListener("load", () => box.classList.add("caricata"));
-  box.addEventListener("click", () => zoom(c));
+  box.addEventListener("click", () => zoom(c, u));
   if (!conCodici()) box.title = c.nome || "";
   return box;
 }
@@ -250,9 +252,10 @@ function moduloSegnala(c) {
   box.addEventListener("click", (e) => e.stopPropagation()); // un tocco nel modulo non chiude lo zoom
   return box;
 }
-function zoom(c) {
+function zoom(c, u) {
   const z = $("zoom");
-  const segnala = formato === "LCG" && !c.vecchia;
+  // segnalazioni solo nella LCG, non sulle versioni vecchie, e solo nelle uscite con "Abilitata" (o vuota) nella colonna Segnalazioni
+  const segnala = formato === "LCG" && !c.vecchia && (!u || u.segnala);
   z.classList.toggle("con-segnala", segnala);
   z.replaceChildren(
     c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || c.id }) : null,
@@ -323,13 +326,13 @@ function disegna() {
     if (conCodici()) {
       for (const b of blocchi) {
         if (!b.carte.length) continue;
-        sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, b.carte.map(cartaEl)));
+        sez.append(el("h3", {}, b.titolo, el("span", { class: "n" }, frase(conta(b.carte)))), el("div", { class: "grid" }, b.carte.map((c) => cartaEl(c, u))));
       }
     } else if (carte.length) {
       // a capo tra un colore e l'altro (richiesta di Dome): una griglia per colore, senza titoli
       const perColore = new Map();
       for (const c of ordinaColore(carte)) { if (!perColore.has(c.colore)) perColore.set(c.colore, []); perColore.get(c.colore).push(c); }
-      for (const arr of perColore.values()) sez.append(el("div", { class: "grid riga-colore" }, arr.map(cartaEl)));
+      for (const arr of perColore.values()) sez.append(el("div", { class: "grid riga-colore" }, arr.map((c) => cartaEl(c, u))));
     }
     if (!carte.length && !sconosciuti.length) sez.append(el("div", { class: "empty" }, "Nessuna carta in questa uscita."));
     out.push(sez);
