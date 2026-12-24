@@ -257,11 +257,11 @@ function zoom(c, u) {
   // segnalazioni solo nella LCG, non sulle versioni vecchie, e solo nelle uscite con "Abilitata" (o vuota) nella colonna Segnalazioni
   const segnala = formato === "LCG" && !c.vecchia && (!u || u.segnala);
   z.classList.toggle("con-segnala", segnala);
-  z.replaceChildren(
+  z.replaceChildren(...[ // filter(Boolean): replaceChildren scriverebbe "null" come testo
     c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || c.id }) : null,
     el("div", { class: "t" }, c.nome || c.id),
     el("div", { class: "s" }, [conCodici() ? c.id : "", c.vecchia ? (conCodici() ? `versione vecchia, sostituita da ${c.sostituita}` : "versione vecchia") : c.token ? "token" : c.alt ? "alt art" : "", c.colore && c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · ")),
-    segnala ? moduloSegnala(c) : null);
+    segnala ? moduloSegnala(c) : null].filter(Boolean));
   $("zoom-bg").classList.add("open"); z.scrollTop = 0;
 }
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
