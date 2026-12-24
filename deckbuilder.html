@@ -203,6 +203,13 @@
   .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .slot.vuoto { border: 1px dashed #3a4558; background: transparent; }
   .slot.vuoto::after { content: "+"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #3a4558; font-size: 20px; }
+  /* spazio vuoto: si può mettere un'immagine da un link (pulsante dentro lo spazio vuoto, mai sopra una carta) */
+  .slot.vuoto .carica { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); width: 78%; max-width: 110px; padding: 4px 2px; font-size: 11px; line-height: 1.2;
+    border: 1px solid #3a4558; border-radius: 6px; background: #141922; color: var(--muted); cursor: pointer; z-index: 1; }
+  .slot.vuoto .carica:hover { color: var(--gold); border-color: var(--gold); }
+  body.sposta .slot.vuoto .carica { display: none; }
+  .slot img.da-link { object-fit: fill; } /* il PDF stira l'immagine nello spazio della carta: l'anteprima fa lo stesso */
+  .dlg-campo { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: #0f1218; color: var(--fg); font: inherit; }
   .slot.sel { outline: 3px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 12px rgba(216,180,90,.7); }
   body.sposta .slot:not(.sel):hover { outline: 2px dashed var(--gold); }
   .sel-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; margin-bottom: 8px;
@@ -662,7 +669,7 @@ function disegnaGriglia() {
 function disegnaMazzo() {
   const v = voci(), r = controllaMazzo(v);
   if (inProxy) {
-    const n = v.reduce((t, x) => t + x.n, 0), pag = pagineUsate(), mancano = pag * CARTE_PAGINA - n;
+    const n = v.reduce((t, x) => t + x.n, 0) + contaLink(), pag = pagineUsate(), mancano = pag * CARTE_PAGINA - n;
     $("conta").textContent = `${n} ${n === 1 ? "carta" : "carte"}`; $("conta").className = "count";
     $("mconta").textContent = `${n} · ${pag} pag.`; $("mconta").className = "count";
     $("mnome").textContent = "Stampa proxy";
@@ -778,17 +785,19 @@ function apriLista(nome) {
 // ===== Server =====
 // finestra di conferma: restituisce una Promise<boolean> (Esc = annulla, Invio = conferma)
 let chiudiDlg = null;
-function chiedi({ titolo, testo, punti = [], dopo, ok = "Conferma", annulla = "Annulla", pericolo = false }) {
+function chiedi({ titolo, testo, punti = [], dopo, ok = "Conferma", annulla = "Annulla", pericolo = false, campo = null }) {
   return new Promise((risolvi) => {
-    const fine = (v) => { $("dlg-bg").classList.remove("open"); chiudiDlg = null; risolvi(v); };
+    // campo = { placeholder }: finestra con una casella di testo; conferma = il testo scritto, annulla = false
+    const inp = campo ? el("input", { type: "url", class: "dlg-campo", placeholder: campo.placeholder || "", autocomplete: "off" }) : null;
+    const fine = (v) => { $("dlg-bg").classList.remove("open"); chiudiDlg = null; risolvi(v && inp ? inp.value.trim() : v); };
     const bOk = el("button", { class: pericolo ? "rosso" : "primary", onclick: () => fine(true) }, ok);
     $("dlg").className = "dlg" + (pericolo ? " pericolo" : "");
     $("dlg").replaceChildren(el("h3", {}, titolo), testo ? el("div", { class: "testo" }, testo) : "",
       punti.length ? el("ul", {}, ...punti.map((x) => el("li", {}, x))) : "",
-      dopo ? el("div", { class: "testo", style: "margin-top:10px" }, dopo) : "",
+      dopo ? el("div", { class: "testo", style: "margin-top:10px" }, dopo) : "", inp || "",
       el("div", { class: "btns" }, el("button", { onclick: () => fine(false) }, annulla), bOk));
     chiudiDlg = fine;
-    $("dlg-bg").classList.add("open"); bOk.focus();
+    $("dlg-bg").classList.add("open"); (inp || bOk).focus();
   });
 }
 document.addEventListener("keydown", (e) => {
@@ -870,7 +879,7 @@ async function creaPDF(urls, nome) {
 // spazio vuoto nel PDF: carta bianca (scelta di Dome), pubblicata con il sito
 const VUOTO = "https://domenicotao.github.io/valhalla-test-report/icone/carta_bianca.png";
 function urlsProxy() {
-  const u = pagineProxy.slice(0, pagineUsate()).flat().map((id) => id ? thumb(PER_ID.get(id).png) : VUOTO);
+  const u = pagineProxy.slice(0, pagineUsate()).flat().map((id) => !id ? VUOTO : daLink(id) ? IMG_LINK.get(id).src : thumb(PER_ID.get(id).png));
   while (u.length && u[u.length - 1] === VUOTO) u.pop();
   return u;
 }
@@ -886,9 +895,17 @@ let inProxy = false, editorDaParte = null;
 const CARTE_PAGINA = 9;
 // la disposizione è la verità: pagine di 9 spazi (id della carta o null); il mazzo (conteggi) si ricava da qui
 let pagineProxy = [], selProxy = null, vediPagine = true;
+// immagini da link (solo stampa proxy, restano finché la pagina è aperta): id "link:n" → { nome, src = indirizzo dell'immagine }.
+// Al server del PDF va l'indirizzo, come per le carte (scelta di Dome: niente caricamento dal PC, il server non cambia).
+const IMG_LINK = new Map(); let nImgLink = 0;
+const daLink = (id) => typeof id === "string" && id.startsWith("link:");
+const cartaSlot = (id) => id && (daLink(id) ? IMG_LINK.get(id) : PER_ID.get(id));
+const contaLink = () => pagineProxy.reduce((t, p) => t + p.filter(daLink).length, 0);
 const pagineUsate = () => { let k = pagineProxy.length; while (k && pagineProxy[k - 1].every((x) => !x)) k--; return k; };
 const nuovaPagina = () => Array(CARTE_PAGINA).fill(null);
-function contaProxy() { const m = new Map(); for (const p of pagineProxy) for (const id of p) if (id) m.set(id, (m.get(id) || 0) + 1); return m; }
+function contaProxy() { const m = new Map(); for (const p of pagineProxy) for (const id of p) if (id && !daLink(id)) m.set(id, (m.get(id) || 0) + 1); return m; }
+// riordina compattando: prima le carte nell'ordine del mazzo, poi le immagini da link nel loro ordine
+function riordinaProxy() { const l = pagineProxy.flat().filter(daLink); disponiInOrdine(contaProxy()); l.forEach(aggiungiProxy); }
 function sincronizzaProxy() { mazzo = contaProxy(); }
 function aggiungiProxy(id) {
   // dopo l'ultima carta presente (non riempie i buchi lasciati apposta)
@@ -924,23 +941,53 @@ function toccaSlot(pi, j) {
   else { const a = pagineProxy[selProxy.pi][selProxy.j]; pagineProxy[selProxy.pi][selProxy.j] = pagineProxy[pi][j]; pagineProxy[pi][j] = a; selProxy = null; }
   disegnaMazzo(); // aggiorna anche il conteggio delle pagine (e ridisegna le pagine)
 }
+// immagine da un link in uno spazio. I link di Google Drive (condivisi "chiunque abbia il link") diventano l'anteprima grande del file,
+// perché la pagina "file/d/…/view" non è un'immagine.
+function linkImmagine(t) {
+  t = (t || "").trim(); if (!/^https?:\/\//i.test(t)) return null;
+  const d = /drive\.google\.com\/(?:file\/d\/|open\?(?:.*&)?id=|uc\?(?:.*&)?id=|thumbnail\?(?:.*&)?id=)([\w-]{20,})/i.exec(t)
+         || /docs\.google\.com\/uc\?(?:.*&)?id=([\w-]{20,})/i.exec(t);
+  return d ? thumb(d[1], 1000) : t;
+}
+const caricaImg = (src) => new Promise((ok) => { const im = new Image(), t = setTimeout(() => ok(false), 20000);
+  im.onload = () => { clearTimeout(t); ok(im.naturalWidth > 0); }; im.onerror = () => { clearTimeout(t); ok(false); }; im.src = src; });
+async function chiediImmagineLink(pi, j) {
+  const t = await chiedi({ titolo: "Immagine da link", ok: "Metti nello spazio",
+    testo: "Incolla l'indirizzo di un'immagine (anche un link di Google Drive condiviso con «chiunque abbia il link»). Nel PDF l'immagine riempie lo spazio della carta: meglio se ha le proporzioni di una carta (63×88).",
+    campo: { placeholder: "https://…" } });
+  if (!t) return;
+  const src = linkImmagine(t);
+  if (!src) { toast("Il link deve iniziare con http:// o https://"); return; }
+  attesa(true, "Controllo l'immagine…");
+  const ok = await caricaImg(src);
+  attesa(false);
+  if (!ok) { toast("Da questo link non riesco ad aprire un'immagine."); return; }
+  const id = "link:" + (++nImgLink);
+  IMG_LINK.set(id, { nome: "Immagine da link", src });
+  while (pagineProxy.length <= pi) pagineProxy.push(nuovaPagina());
+  pagineProxy[pi][j] = id; selProxy = null; sincronizzaProxy(); ridisegna();
+  toast("Immagine aggiunta ✓");
+}
 function disegnaPagine() {
   const box = $("pagine-box"); if (!box) return;
   document.body.classList.toggle("sposta", !!selProxy);
-  const sel = selProxy && PER_ID.get(pagineProxy[selProxy.pi][selProxy.j]);
+  const sel = selProxy && cartaSlot(pagineProxy[selProxy.pi][selProxy.j]);
   const barra = sel ? el("div", { class: "sel-bar" }, el("span", {}, `${sel.nome}: tocca un altro spazio per spostarla (se è occupato, le carte si scambiano).`),
+    el("button", { title: "Metti al suo posto un'immagine presa da un link", onclick: () => { const { pi, j } = selProxy; selProxy = null; chiediImmagineLink(pi, j); } }, "🔗 Sostituisci con un'immagine da link"),
     el("button", { class: "danger", onclick: () => { pagineProxy[selProxy.pi][selProxy.j] = null; selProxy = null; sincronizzaProxy(); ridisegna(); } }, "✕ Togli questa copia"),
     el("button", { onclick: () => { selProxy = null; disegnaPagine(); } }, "Annulla")) : "";
   const pagine = pagineProxy.map((p, pi) => el("div", { class: "pg" },
     el("div", { class: "pg-head" }, el("b", {}, `Pagina ${pi + 1}`), `${p.filter(Boolean).length}/${CARTE_PAGINA}`,
       p.every((x) => !x) ? el("button", { title: "Togli questa pagina vuota", onclick: () => { pagineProxy.splice(pi, 1); selProxy = null; disegnaPagine(); disegnaMazzo(); } }, "🗑 Togli pagina") : ""),
-    el("div", { class: "pg-grid" }, ...p.map((id, j) => { const c = id && PER_ID.get(id);
-      return el("button", { class: "slot" + (c ? "" : " vuoto") + (selProxy && selProxy.pi === pi && selProxy.j === j ? " sel" : ""), title: c ? `${c.nome} (${c.id})` : "Spazio vuoto", onclick: () => toccaSlot(pi, j) },
-        c ? el("img", { loading: "lazy", alt: c.nome, src: thumb(c.png, 200), onerror: (e) => e.target.remove() }) : ""); }))));
+    el("div", { class: "pg-grid" }, ...p.map((id, j) => { const c = cartaSlot(id);
+      return el("div", { class: "slot" + (c ? "" : " vuoto") + (selProxy && selProxy.pi === pi && selProxy.j === j ? " sel" : ""), role: "button", tabindex: "0",
+          title: c ? (daLink(id) ? `Immagine da link: ${c.src}` : `${c.nome} (${c.id})`) : "Spazio vuoto", onclick: () => toccaSlot(pi, j) },
+        c ? el("img", { loading: "lazy", alt: c.nome, class: daLink(id) ? "da-link" : null, src: daLink(id) ? c.src : thumb(c.png, 200), onerror: (e) => e.target.remove() })
+          : el("button", { class: "carica", title: "Metti in questo spazio un'immagine presa da un link", onclick: (e) => { e.stopPropagation(); chiediImmagineLink(pi, j); } }, "🔗 Immagine da link")); }))));
   box.replaceChildren(barra,
     el("div", { class: "pg-az" },
       el("button", { onclick: () => { pagineProxy.push(nuovaPagina()); disegnaPagine(); disegnaMazzo(); } }, "＋ Pagina"),
-      el("button", { title: "Compatta le carte togliendo gli spazi vuoti", onclick: () => { disponiInOrdine(contaProxy()); disegnaPagine(); disegnaMazzo(); } }, "↺ Riordina")),
+      el("button", { title: "Compatta le carte togliendo gli spazi vuoti", onclick: () => { riordinaProxy(); disegnaPagine(); disegnaMazzo(); } }, "↺ Riordina")),
     ...(pagine.length ? pagine : [el("div", { class: "empty" }, "Tocca una carta a sinistra per aggiungerla.")]));
 }
 function urlVista(v) {
