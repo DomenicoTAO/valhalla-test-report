@@ -82,6 +82,21 @@
   #zoom img { max-width: min(440px, 90vw); max-height: 78vh; border-radius: 14px; display: block; margin: 0 auto; }
   #zoom .t { margin-top: 10px; font-family: Cinzel, serif; color: var(--gold); }
   #zoom .s { color: var(--muted); font-size: 13px; }
+  /* segnalazione di una carta (solo LCG): sotto l'immagine, mai sopra */
+  #zoom { max-height: 100%; overflow-y: auto; }
+  #zoom.con-segnala img { max-height: 52vh; }
+  .segnala { width: min(440px, 90vw); margin: 12px auto 0; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .segnala h3 { margin: 0 0 8px; font-size: 14px; color: var(--fg); font-weight: 600; }
+  .segnala .scelte { display: flex; gap: 8px; margin-bottom: 8px; }
+  .segnala .scelte button { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+  .segnala .scelte button.on.forte { border-color: #e07a5f; background: color-mix(in srgb, #e07a5f 22%, var(--panel2)); }
+  .segnala .scelte button.on.scarsa { border-color: #6aa9e0; background: color-mix(in srgb, #6aa9e0 22%, var(--panel2)); }
+  .segnala textarea, .segnala input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: #0f1218; color: var(--fg); font: inherit; font-size: 14px; margin-bottom: 8px; }
+  .segnala textarea { min-height: 70px; resize: vertical; }
+  .segnala .invia { width: 100%; padding: 9px; border-radius: 9px; border: 0; background: var(--gold); color: #1a1408; font: inherit; font-weight: 700; cursor: pointer; }
+  .segnala .invia:disabled { opacity: .5; cursor: default; }
+  .segnala .msg { font-size: 13px; margin-top: 8px; color: var(--muted); }
+  .segnala .msg.ok { color: var(--ok); } .segnala .msg.err { color: #f0a29d; }
   .stato { color: var(--muted); padding: 30px 0; text-align: center; }
   .stato.err { color: #f0a29d; }
   @media (max-width: 600px) {
@@ -203,16 +218,51 @@ function cartaEl(c) {
   if (!conCodici()) box.title = c.nome || "";
   return box;
 }
+// Segnalazioni (richiesta di Dome, 24/12/2026): nella LCG, nello zoom di una carta, si può dire se è troppo forte o troppo scarsa,
+// con un commento. Si manda al webhook dello Zap "Valhalla – Segnalazioni carte dalla pagina LCG", che scrive nella scheda
+// "Segnalazioni" del foglio dei test; le segnalazioni si vedono in fondo alla pagina dei matchup.
+const HOOK_SEGNALA = "https://hooks.zapier.com/hooks/catch/29723669/CxmwBpt90xlNnu3Mi/";
+function moduloSegnala(c) {
+  let giudizio = "";
+  const msg = el("div", { class: "msg" });
+  const bForte = el("button", { type: "button", class: "forte" }, "💪 Troppo forte");
+  const bScarsa = el("button", { type: "button", class: "scarsa" }, "🪶 Troppo scarsa");
+  const scegli = (g) => { giudizio = g; bForte.classList.toggle("on", g === "forte"); bScarsa.classList.toggle("on", g === "scarsa"); };
+  bForte.addEventListener("click", () => scegli("forte")); bScarsa.addEventListener("click", () => scegli("scarsa"));
+  const commento = el("textarea", { maxlength: "600", placeholder: "Perché? (es. con quale mazzo, in che situazione)" });
+  let nome = ""; try { nome = localStorage.getItem("vh-autore") || ""; } catch (e) {}
+  const autore = el("input", { type: "text", maxlength: "40", placeholder: "Il tuo nome", value: nome });
+  const invia = el("button", { type: "button", class: "invia" }, "Invia la segnalazione");
+  invia.addEventListener("click", async () => {
+    if (!giudizio) { msg.className = "msg err"; msg.textContent = "Scegli se è troppo forte o troppo scarsa."; return; }
+    if (commento.value.trim().length < 3) { msg.className = "msg err"; msg.textContent = "Scrivi un commento."; commento.focus(); return; }
+    try { localStorage.setItem("vh-autore", autore.value.trim()); } catch (e) {}
+    invia.disabled = true; msg.className = "msg"; msg.textContent = "Invio…";
+    try {
+      // richiesta "semplice" (form) senza leggere la risposta: niente controlli CORS
+      await fetch(HOOK_SEGNALA, { method: "POST", mode: "no-cors", body: new URLSearchParams({ codice: c.id, nome: c.nome || "", giudizio, commento: commento.value.trim(), autore: autore.value.trim() }) });
+      msg.className = "msg ok"; msg.textContent = "Grazie! Segnalazione inviata ✓ (la trovi in fondo alla pagina dei matchup)";
+      commento.value = ""; scegli("");
+    } catch (e) { msg.className = "msg err"; msg.textContent = "Non sono riuscito a inviarla. Controlla la connessione e riprova."; }
+    invia.disabled = false;
+  });
+  const box = el("div", { class: "segnala" }, el("h3", {}, "Segnala questa carta"), el("div", { class: "scelte" }, bForte, bScarsa), commento, autore, invia, msg);
+  box.addEventListener("click", (e) => e.stopPropagation()); // un tocco nel modulo non chiude lo zoom
+  return box;
+}
 function zoom(c) {
   const z = $("zoom");
+  const segnala = formato === "LCG" && !c.vecchia;
+  z.classList.toggle("con-segnala", segnala);
   z.replaceChildren(
     c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || c.id }) : null,
     el("div", { class: "t" }, c.nome || c.id),
-    el("div", { class: "s" }, [conCodici() ? c.id : "", c.vecchia ? (conCodici() ? `versione vecchia, sostituita da ${c.sostituita}` : "versione vecchia") : c.token ? "token" : c.alt ? "alt art" : "", c.colore && c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · ")));
-  $("zoom-bg").classList.add("open");
+    el("div", { class: "s" }, [conCodici() ? c.id : "", c.vecchia ? (conCodici() ? `versione vecchia, sostituita da ${c.sostituita}` : "versione vecchia") : c.token ? "token" : c.alt ? "alt art" : "", c.colore && c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · ")),
+    segnala ? moduloSegnala(c) : null);
+  $("zoom-bg").classList.add("open"); z.scrollTop = 0;
 }
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !(e.target.closest && e.target.closest(".segnala"))) $("zoom-bg").classList.remove("open"); });
 
 const formatoDaURL = () => { const f = (new URLSearchParams(location.search).get("f") || FORMATI[0]).toUpperCase(); return FORMATI.includes(f) ? f : FORMATI[0]; };
 // nella LCG niente codici sotto le carte e carte ordinate per colore (scelta di Dome)

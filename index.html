@@ -30,6 +30,20 @@
   .kpi .v { font-family: Cinzel, serif; font-size: 30px; font-weight: 800; }
   .kpi .l { color: var(--muted); font-size: 13px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+  /* carte segnalate (dalla pagina delle uscite LCG) */
+  .seg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+  .seg { display: flex; gap: 12px; background: var(--panel2, #161b24); border: 1px solid var(--line); border-radius: 12px; padding: 10px; align-items: flex-start; }
+  .seg .im { flex: none; width: 84px; aspect-ratio: 63 / 88; border-radius: 7px; overflow: hidden; background: #10141b; border: 1px solid var(--line); }
+  .seg .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .seg .info { flex: 1; min-width: 0; }
+  .seg .nm { font-weight: 700; color: var(--fg); }
+  .seg .cnt { display: flex; gap: 6px; flex-wrap: wrap; margin: 5px 0 6px; }
+  .seg .cnt span { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); }
+  .seg .cnt .forte { border-color: #e07a5f; color: #f0a890; } .seg .cnt .scarsa { border-color: #6aa9e0; color: #9cc6ee; }
+  .seg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .seg li { font-size: 13px; line-height: 1.4; border-left: 3px solid var(--line); padding-left: 8px; }
+  .seg li.forte { border-left-color: #e07a5f; } .seg li.scarsa { border-left-color: #6aa9e0; }
+  .seg li .chi { color: var(--muted); font-size: 12px; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
   .grid2 section { margin-bottom: 0; }
   /* Tester stretta, "Chi ha giocato cosa" con tutto il resto (richiesta di Dome, 21/12/2026) */
@@ -167,6 +181,12 @@
     <h2>Ultimi match</h2>
     <p class="sub">I 20 match più recenti.</p>
     <div class="scroll" id="ultimi"></div>
+  </section>
+
+  <section style="margin-top:18px">
+    <h2>Carte segnalate</h2>
+    <p class="sub">Carte che qualcuno trova troppo forti o troppo scarse, con i commenti. Si segnalano toccando una carta nella pagina delle <a href="uscite.html?f=LCG" style="color:var(--gold)">uscite LCG</a>.</p>
+    <div id="segnalate"><p class="sub">Caricamento…</p></div>
   </section>
 
   <div class="modal-bg" id="modal-bg"><div class="modal" role="dialog" aria-modal="true" id="modal"></div></div>
@@ -580,8 +600,43 @@ async function carica() {
     console.error(e);
   }
 }
+// ===== Carte segnalate (richiesta di Dome, 24/12/2026) =====
+// Scheda "Segnalazioni" del foglio dei test (Data | Codice | Nome | Giudizio | Commento | Autore | Ora), scritta dallo Zap
+// "Valhalla – Segnalazioni carte dalla pagina LCG"; nomi e immagini dalla scheda KODULAR (caricaListe). Testi di chiunque: solo textContent.
+function renderSegnalate(righe, carte) {
+  const box = document.getElementById("segnalate");
+  const perId = new Map((carte || []).map((c) => [c.id, c]));
+  const gruppi = new Map();
+  for (const r of righe) {
+    const id = (r.Codice || "").trim(); if (!id) continue;
+    const g = /forte/i.test(r.Giudizio) ? "forte" : /scars/i.test(r.Giudizio) ? "scarsa" : ""; if (!g) continue;
+    if (!gruppi.has(id)) gruppi.set(id, []);
+    gruppi.get(id).push({ g, commento: (r.Commento || "").replace(/^'/, ""), autore: (r.Autore || "").replace(/^'/, ""), quando: `${r.Data || ""} ${r.Ora || ""}`.trim(), nome: r.Nome });
+  }
+  if (!gruppi.size) { box.replaceChildren(el("p", { class: "sub" }, "Nessuna carta segnalata per ora.")); return; }
+  const ordine = [...gruppi].map(([id, v]) => ({ id, v: v.sort((a, b) => b.quando.localeCompare(a.quando)) }))
+    .sort((a, b) => b.v.length - a.v.length || b.v[0].quando.localeCompare(a.v[0].quando));
+  box.replaceChildren(el("div", { class: "seg-grid" }, ...ordine.map(({ id, v }) => {
+    const c = perId.get(id), nome = (c && c.nome) || v[0].nome || id;
+    const nF = v.filter((x) => x.g === "forte").length, nS = v.length - nF;
+    return el("div", { class: "seg" },
+      el("div", { class: "im" }, c && c.png ? el("img", { loading: "lazy", alt: nome, src: `https://drive.google.com/thumbnail?sz=w300&id=${c.png}` }) : null),
+      el("div", { class: "info" },
+        el("div", { class: "nm" }, nome),
+        el("div", { class: "cnt" }, nF ? el("span", { class: "forte" }, `💪 ${nF} troppo forte`) : null, nS ? el("span", { class: "scarsa" }, `🪶 ${nS} troppo scarsa`) : null),
+        el("ul", {}, ...v.map((x) => el("li", { class: x.g }, x.commento || "(senza commento)", " ",
+          el("span", { class: "chi" }, "— " + [x.autore || "anonimo", x.quando ? fmtData(x.quando.slice(0, 10)) : ""].filter(Boolean).join(", ")))))));
+  })));
+}
+async function caricaSegnalate() {
+  try {
+    const [testo, dati] = await Promise.all([fetch(csvUrl("Segnalazioni")).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }), caricaListe().catch(() => ({ carte: [] }))]);
+    renderSegnalate(parseCSV(testo), dati.carte);
+  } catch (e) { document.getElementById("segnalate").replaceChildren(el("p", { class: "sub err" }, "Non riesco a leggere le segnalazioni. Riprova tra poco.")); }
+}
+window.VALHALLA_SEGNALATE = renderSegnalate;
 window.VALHALLA_RENDER = render;
-if (!window.VALHALLA_TEST) carica();
+if (!window.VALHALLA_TEST) { carica(); caricaSegnalate(); }
 </script>
 </body>
 </html>
