@@ -85,6 +85,14 @@
   /* segnalazione di una carta (solo LCG): sotto l'immagine, mai sopra */
   #zoom { max-height: 100%; overflow-y: auto; }
   #zoom.con-segnala img { max-height: 52vh; }
+  /* su schermi larghi il modulo sta a destra dell'immagine (richiesta di Dome, 27/12/2026); su telefono resta sotto */
+  @media (min-width: 760px) {
+    #zoom.con-segnala { display: grid; grid-template-columns: auto minmax(300px, 380px); grid-template-areas: "img form" "t form" "s form";
+      grid-template-rows: auto auto 1fr; column-gap: 20px; align-items: start; }
+    #zoom.con-segnala img { grid-area: img; max-height: 78vh; max-width: min(440px, calc(100vw - 480px)); }
+    #zoom.con-segnala .t { grid-area: t; } #zoom.con-segnala .s { grid-area: s; }
+    #zoom.con-segnala .segnala { grid-area: form; width: auto; margin: 0; align-self: center; }
+  }
   .segnala { width: min(440px, 90vw); margin: 12px auto 0; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
   .segnala h3 { margin: 0 0 8px; font-size: 14px; color: var(--fg); font-weight: 600; }
   .segnala .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
