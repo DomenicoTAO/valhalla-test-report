@@ -87,10 +87,12 @@
   #zoom.con-segnala img { max-height: 52vh; }
   .segnala { width: min(440px, 90vw); margin: 12px auto 0; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
   .segnala h3 { margin: 0 0 8px; font-size: 14px; color: var(--fg); font-weight: 600; }
-  .segnala .scelte { display: flex; gap: 8px; margin-bottom: 8px; }
-  .segnala .scelte button { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+  .segnala .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .segnala .scelte button { padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
   .segnala .scelte button.on.forte { border-color: #e07a5f; background: color-mix(in srgb, #e07a5f 22%, var(--panel2)); }
   .segnala .scelte button.on.scarsa { border-color: #6aa9e0; background: color-mix(in srgb, #6aa9e0 22%, var(--panel2)); }
+  .segnala .scelte button.on.testare { border-color: #d9b65b; background: color-mix(in srgb, #d9b65b 22%, var(--panel2)); }
+  .segnala .scelte button.on.fix { border-color: #b48ee0; background: color-mix(in srgb, #b48ee0 22%, var(--panel2)); }
   .segnala textarea, .segnala input { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: #0f1218; color: var(--fg); font: inherit; font-size: 14px; margin-bottom: 8px; }
   .segnala textarea { min-height: 70px; resize: vertical; }
   .segnala .invia { width: 100%; padding: 9px; border-radius: 9px; border: 0; background: var(--gold); color: #1a1408; font: inherit; font-weight: 700; cursor: pointer; }
@@ -220,23 +222,24 @@ function cartaEl(c, u) {
   if (!conCodici()) box.title = c.nome || "";
   return box;
 }
-// Segnalazioni (richiesta di Dome, 24/12/2026): nella LCG, nello zoom di una carta, si può dire se è troppo forte o troppo scarsa,
+// Segnalazioni (richiesta di Dome, 24/12/2026): nella LCG, nello zoom di una carta, si può dire se è troppo forte, troppo scarsa,
+// da testare o se serve un fix,
 // con un commento. Si manda al webhook dello Zap "Valhalla – Segnalazioni carte dalla pagina LCG", che scrive nella scheda
 // "Segnalazioni" del foglio dei test; le segnalazioni si vedono in fondo alla pagina dei matchup.
 const HOOK_SEGNALA = "https://hooks.zapier.com/hooks/catch/29723669/CxmwBpt90xlNnu3Mi/";
 function moduloSegnala(c) {
   let giudizio = "";
   const msg = el("div", { class: "msg" });
-  const bForte = el("button", { type: "button", class: "forte" }, "💪 Troppo forte");
-  const bScarsa = el("button", { type: "button", class: "scarsa" }, "🪶 Troppo scarsa");
-  const scegli = (g) => { giudizio = g; bForte.classList.toggle("on", g === "forte"); bScarsa.classList.toggle("on", g === "scarsa"); };
-  bForte.addEventListener("click", () => scegli("forte")); bScarsa.addEventListener("click", () => scegli("scarsa"));
+  // voci: chiave mandata allo Zap → etichetta ("testare" e "fix" aggiunte il 27/12/2026, richiesta di Dome)
+  const VOCI = [["forte", "💪 Troppo forte"], ["scarsa", "🪶 Troppo scarsa"], ["testare", "🧪 Da testare"], ["fix", "🔧 Suggerimento fix da fare"]];
+  const bottoni = VOCI.map(([k, t]) => { const b = el("button", { type: "button", class: k }, t); b.addEventListener("click", () => scegli(k)); return b; });
+  const scegli = (g) => { giudizio = g; bottoni.forEach((b, i) => b.classList.toggle("on", VOCI[i][0] === g)); };
   const commento = el("textarea", { maxlength: "600", placeholder: "Perché? (es. con quale mazzo, in che situazione)" });
   let nome = ""; try { nome = localStorage.getItem("vh-autore") || ""; } catch (e) {}
   const autore = el("input", { type: "text", maxlength: "40", placeholder: "Il tuo nome", value: nome });
   const invia = el("button", { type: "button", class: "invia" }, "Invia la segnalazione");
   invia.addEventListener("click", async () => {
-    if (!giudizio) { msg.className = "msg err"; msg.textContent = "Scegli se è troppo forte o troppo scarsa."; return; }
+    if (!giudizio) { msg.className = "msg err"; msg.textContent = "Scegli una delle quattro voci."; return; }
     if (commento.value.trim().length < 3) { msg.className = "msg err"; msg.textContent = "Scrivi un commento."; commento.focus(); return; }
     try { localStorage.setItem("vh-autore", autore.value.trim()); } catch (e) {}
     invia.disabled = true; msg.className = "msg"; msg.textContent = "Invio…";
@@ -248,7 +251,7 @@ function moduloSegnala(c) {
     } catch (e) { msg.className = "msg err"; msg.textContent = "Non sono riuscito a inviarla. Controlla la connessione e riprova."; }
     invia.disabled = false;
   });
-  const box = el("div", { class: "segnala" }, el("h3", {}, "Segnala questa carta"), el("div", { class: "scelte" }, bForte, bScarsa), commento, autore, invia, msg);
+  const box = el("div", { class: "segnala" }, el("h3", {}, "Segnala questa carta"), el("div", { class: "scelte" }, ...bottoni), commento, autore, invia, msg);
   box.addEventListener("click", (e) => e.stopPropagation()); // un tocco nel modulo non chiude lo zoom
   return box;
 }

@@ -40,9 +40,11 @@
   .seg .cnt { display: flex; gap: 6px; flex-wrap: wrap; margin: 5px 0 6px; }
   .seg .cnt span { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); }
   .seg .cnt .forte { border-color: #e07a5f; color: #f0a890; } .seg .cnt .scarsa { border-color: #6aa9e0; color: #9cc6ee; }
+  .seg .cnt .testare { border-color: #d9b65b; color: #ead08a; } .seg .cnt .fix { border-color: #b48ee0; color: #cdb2ee; }
   .seg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   .seg li { font-size: 13px; line-height: 1.4; border-left: 3px solid var(--line); padding-left: 8px; }
   .seg li.forte { border-left-color: #e07a5f; } .seg li.scarsa { border-left-color: #6aa9e0; }
+  .seg li.testare { border-left-color: #d9b65b; } .seg li.fix { border-left-color: #b48ee0; }
   .seg li .chi { color: var(--muted); font-size: 12px; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
   .grid2 section { margin-bottom: 0; }
@@ -185,7 +187,7 @@
 
   <section style="margin-top:18px">
     <h2>Carte segnalate</h2>
-    <p class="sub">Carte che qualcuno trova troppo forti o troppo scarse, con i commenti. Si segnalano toccando una carta nella pagina delle <a href="uscite.html?f=LCG" style="color:var(--gold)">uscite LCG</a>.</p>
+    <p class="sub">Carte che qualcuno trova troppo forti o troppo scarse, da testare o da sistemare con un fix, con i commenti. Si segnalano toccando una carta nella pagina delle <a href="uscite.html?f=LCG" style="color:var(--gold)">uscite LCG</a>.</p>
     <div id="segnalate"><p class="sub">Caricamento…</p></div>
   </section>
 
@@ -603,13 +605,16 @@ async function carica() {
 // ===== Carte segnalate (richiesta di Dome, 24/12/2026) =====
 // Scheda "Segnalazioni" del foglio dei test (Data | Codice | Nome | Giudizio | Commento | Autore | Ora), scritta dallo Zap
 // "Valhalla – Segnalazioni carte dalla pagina LCG"; nomi e immagini dalla scheda KODULAR (caricaListe). Testi di chiunque: solo textContent.
+// [chiave, icona, testo per 1, testo per più] ("da testare" e "fix" aggiunti il 27/12/2026, richiesta di Dome)
+const GIUDIZI_SEG = [["forte", "💪", "troppo forte", "troppo forte"], ["scarsa", "🪶", "troppo scarsa", "troppo scarsa"],
+  ["testare", "🧪", "da testare", "da testare"], ["fix", "🔧", "suggerimento fix", "suggerimenti fix"]];
 function renderSegnalate(righe, carte) {
   const box = document.getElementById("segnalate");
   const perId = new Map((carte || []).map((c) => [c.id, c]));
   const gruppi = new Map();
   for (const r of righe) {
     const id = (r.Codice || "").trim(); if (!id) continue;
-    const g = /forte/i.test(r.Giudizio) ? "forte" : /scars/i.test(r.Giudizio) ? "scarsa" : ""; if (!g) continue;
+    const g = /forte/i.test(r.Giudizio) ? "forte" : /scars/i.test(r.Giudizio) ? "scarsa" : /testar/i.test(r.Giudizio) ? "testare" : /fix/i.test(r.Giudizio) ? "fix" : ""; if (!g) continue;
     if (!gruppi.has(id)) gruppi.set(id, []);
     gruppi.get(id).push({ g, commento: (r.Commento || "").replace(/^'/, ""), autore: (r.Autore || "").replace(/^'/, ""), quando: `${r.Data || ""} ${r.Ora || ""}`.trim(), nome: r.Nome });
   }
@@ -618,12 +623,12 @@ function renderSegnalate(righe, carte) {
     .sort((a, b) => b.v.length - a.v.length || b.v[0].quando.localeCompare(a.v[0].quando));
   box.replaceChildren(el("div", { class: "seg-grid" }, ...ordine.map(({ id, v }) => {
     const c = perId.get(id), nome = (c && c.nome) || v[0].nome || id;
-    const nF = v.filter((x) => x.g === "forte").length, nS = v.length - nF;
+    const n = (g) => v.filter((x) => x.g === g).length;
     return el("div", { class: "seg" },
       el("div", { class: "im" }, c && c.png ? el("img", { loading: "lazy", alt: nome, src: `https://drive.google.com/thumbnail?sz=w300&id=${c.png}` }) : null),
       el("div", { class: "info" },
         el("div", { class: "nm" }, nome),
-        el("div", { class: "cnt" }, nF ? el("span", { class: "forte" }, `💪 ${nF} troppo forte`) : null, nS ? el("span", { class: "scarsa" }, `🪶 ${nS} troppo scarsa`) : null),
+        el("div", { class: "cnt" }, ...GIUDIZI_SEG.filter(([g]) => n(g)).map(([g, ic, uno, piu]) => el("span", { class: g }, `${ic} ${n(g)} ${n(g) === 1 ? uno : piu}`))),
         el("ul", {}, ...v.map((x) => el("li", { class: x.g }, x.commento || "(senza commento)", " ",
           el("span", { class: "chi" }, "— " + [x.autore || "anonimo", x.quando ? fmtData(x.quando.slice(0, 10)) : ""].filter(Boolean).join(", ")))))));
   })));
