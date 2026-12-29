@@ -196,6 +196,7 @@
   <footer>Dati dal foglio "Valhalla – Test matchup", aggiornati ogni volta che apri la pagina · <span id="agg"></span></footer>
 </div>
 
+<script src="segnalazioni-comuni.js?v=1"></script>
 <script>
 const SHEET = "1DnR1ElGDyMdPvU7h4JnhxV_8b7RhPrBHXRakjdatPfA";
 const csvUrl = (sheet) => `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&t=${Date.now()}`;
@@ -608,17 +609,24 @@ async function carica() {
 // [chiave, icona, testo per 1, testo per più] ("da testare" e "fix" aggiunti il 27/12/2026, richiesta di Dome)
 const GIUDIZI_SEG = [["forte", "💪", "troppo forte", "troppo forte"], ["scarsa", "🪶", "troppo scarsa", "troppo scarsa"],
   ["testare", "🧪", "da testare", "da testare"], ["fix", "🔧", "suggerimento fix", "suggerimenti fix"]];
+// Dal 29/12/2026 (richiesta di Dome) ✏️ e 🗑 accanto alle segnalazioni fatte da questo browser, o su tutte con la chiave da
+// amministratore (codice comune in segnalazioni-comuni.js, VH_SEG). SEG_DATI = ultime righe lette, per ridisegnare dopo una modifica.
+let SEG_DATI = { righe: [], carte: [] };
+const ridisegnaSegnalate = () => renderSegnalate(SEG_DATI.righe, SEG_DATI.carte);
 function renderSegnalate(righe, carte) {
+  SEG_DATI = { righe, carte };
+  if (window.VH_SEG) righe = VH_SEG.applicaPendenti(righe);
   const box = document.getElementById("segnalate");
+  const admin = window.VH_SEG ? VH_SEG.boxAdmin(ridisegnaSegnalate) : null;
   const perId = new Map((carte || []).map((c) => [c.id, c]));
   const gruppi = new Map();
   for (const r of righe) {
     const id = (r.Codice || "").trim(); if (!id) continue;
     const g = /forte/i.test(r.Giudizio) ? "forte" : /scars/i.test(r.Giudizio) ? "scarsa" : /testar/i.test(r.Giudizio) ? "testare" : /fix/i.test(r.Giudizio) ? "fix" : ""; if (!g) continue;
     if (!gruppi.has(id)) gruppi.set(id, []);
-    gruppi.get(id).push({ g, commento: (r.Commento || "").replace(/^'/, ""), autore: (r.Autore || "").replace(/^'/, ""), quando: `${r.Data || ""} ${r.Ora || ""}`.trim(), nome: r.Nome });
+    gruppi.get(id).push({ g, commento: (r.Commento || "").replace(/^'/, ""), autore: (r.Autore || "").replace(/^'/, ""), quando: `${r.Data || ""} ${r.Ora || ""}`.trim(), nome: r.Nome, riga: r });
   }
-  if (!gruppi.size) { box.replaceChildren(el("p", { class: "sub" }, "Nessuna carta segnalata per ora.")); return; }
+  if (!gruppi.size) { box.replaceChildren(el("p", { class: "sub" }, "Nessuna carta segnalata per ora."), admin); return; }
   const ordine = [...gruppi].map(([id, v]) => ({ id, v: v.sort((a, b) => b.quando.localeCompare(a.quando)) }))
     .sort((a, b) => b.v.length - a.v.length || b.v[0].quando.localeCompare(a.v[0].quando));
   box.replaceChildren(el("div", { class: "seg-grid" }, ...ordine.map(({ id, v }) => {
@@ -630,8 +638,9 @@ function renderSegnalate(righe, carte) {
         el("div", { class: "nm" }, nome),
         el("div", { class: "cnt" }, ...GIUDIZI_SEG.filter(([g]) => n(g)).map(([g, ic, uno, piu]) => el("span", { class: g }, `${ic} ${n(g)} ${n(g) === 1 ? uno : piu}`))),
         el("ul", {}, ...v.map((x) => el("li", { class: x.g }, x.commento || "(senza commento)", " ",
-          el("span", { class: "chi" }, "— " + [x.autore || "anonimo", x.quando ? fmtData(x.quando.slice(0, 10)) : ""].filter(Boolean).join(", ")))))));
-  })));
+          el("span", { class: "chi" }, "— " + [x.autore || "anonimo", x.quando ? fmtData(x.quando.slice(0, 10)) : ""].filter(Boolean).join(", ")),
+          window.VH_SEG ? VH_SEG.comandi(x.riga, ridisegnaSegnalate) : null)))));
+  })), admin);
 }
 async function caricaSegnalate() {
   try {

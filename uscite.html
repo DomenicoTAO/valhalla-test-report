@@ -94,6 +94,9 @@
     #zoom.con-segnala .segnala { grid-area: form; width: auto; margin: 0; align-self: center; }
   }
   .segnala { width: min(440px, 90vw); margin: 12px auto 0; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .seg-elenco { margin-top: 10px; } .seg-elenco h4 { margin: 8px 0 4px; font-size: 13px; color: var(--fg); }
+  .seg-elenco ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--fg); } .seg-elenco li { margin: 4px 0; }
+  .seg-elenco .chi { color: var(--muted); font-size: 12px; }
   .segnala h3 { margin: 0 0 8px; font-size: 14px; color: var(--fg); font-weight: 600; }
   .segnala .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
   .segnala .scelte button { padding: 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
@@ -135,6 +138,7 @@
 
 <div id="zoom-bg"><div id="zoom"></div></div>
 
+<script src="segnalazioni-comuni.js?v=1"></script>
 <script>
 // ===== Uscite delle carte (LCG e GACHA), richiesta di Dome del 21/12/2026 =====
 // Dati dal foglio VALHALLA: KODULAR (le carte), USCITE (una riga per uscita), VERSIONI VECCHIE (carte sostituite).
@@ -253,14 +257,37 @@ function moduloSegnala(c) {
     invia.disabled = true; msg.className = "msg"; msg.textContent = "Invio…";
     try {
       // richiesta "semplice" (form) senza leggere la risposta: niente controlli CORS
-      await fetch(HOOK_SEGNALA, { method: "POST", mode: "no-cors", body: new URLSearchParams({ codice: c.id, nome: c.nome || "", giudizio, commento: commento.value.trim(), autore: autore.value.trim() }) });
-      msg.className = "msg ok"; msg.textContent = "Grazie! Segnalazione inviata ✓ (la trovi in fondo alla pagina dei matchup)";
-      commento.value = ""; scegli("");
+      // con Id e chiave segreta (VH_SEG.nuova), così da questo browser si può poi modificare o eliminare (29/12/2026)
+      await VH_SEG.nuova({ codice: c.id, nome: c.nome || "", giudizio, commento: commento.value.trim(), autore: autore.value.trim() });
+      msg.className = "msg ok"; msg.textContent = "Grazie! Segnalazione inviata ✓ (la trovi anche in fondo alla pagina dei matchup)";
+      commento.value = ""; scegli(""); elenco.aggiorna();
     } catch (e) { msg.className = "msg err"; msg.textContent = "Non sono riuscito a inviarla. Controlla la connessione e riprova."; }
     invia.disabled = false;
   });
-  const box = el("div", { class: "segnala" }, el("h3", {}, "Segnala questa carta"), el("div", { class: "scelte" }, ...bottoni), commento, autore, invia, msg);
+  const elenco = elencoSegnalazioni(c);
+  const box = el("div", { class: "segnala" }, el("h3", {}, "Segnala questa carta"), el("div", { class: "scelte" }, ...bottoni), commento, autore, invia, msg, elenco);
   box.addEventListener("click", (e) => e.stopPropagation()); // un tocco nel modulo non chiude lo zoom
+  return box;
+}
+// Segnalazioni già fatte su questa carta, sotto il modulo, con ✏️ e 🗑 per quelle di questo browser (o tutte con la chiave da
+// amministratore). Il foglio si legge una volta sola (SEG_RIGHE), le modifiche locali le applica VH_SEG.carica().
+let SEG_RIGHE = null;
+const GIUDIZI_ICONA = { forte: "💪", scarsa: "🪶", testare: "🧪", fix: "🔧" };
+function elencoSegnalazioni(c) {
+  const box = el("div", { class: "seg-elenco" });
+  const disegna = () => {
+    const mie = (SEG_RIGHE || []).filter((r) => (r.Codice || "").trim().toUpperCase() === c.id.toUpperCase())
+      .sort((a, b) => `${b.Data} ${b.Ora}`.localeCompare(`${a.Data} ${a.Ora}`));
+    box.replaceChildren(...[ // filter(Boolean): replaceChildren scriverebbe "null"
+      mie.length ? el("h4", {}, `Segnalazioni su questa carta (${mie.length})`) : null,
+      mie.length ? el("ul", {}, ...mie.map((r) => { const g = VH_SEG.chiaveGiudizio(r.Giudizio);
+        return el("li", {}, `${GIUDIZI_ICONA[g] || ""} ${(r.Commento || "").replace(/^'/, "")} `,
+          el("span", { class: "chi" }, "— " + [(r.Autore || "").replace(/^'/, "") || "anonimo", (r.Data || "").split("-").reverse().join("/")].filter(Boolean).join(", ")),
+          VH_SEG.comandi(r, () => { SEG_RIGHE = VH_SEG.applicaPendenti(SEG_RIGHE); disegna(); })); })) : null,
+      VH_SEG.boxAdmin(disegna)].filter(Boolean));
+  };
+  box.aggiorna = () => { SEG_RIGHE = VH_SEG.applicaPendenti(SEG_RIGHE || []); disegna(); };
+  if (SEG_RIGHE) disegna(); else VH_SEG.carica().then((r) => { SEG_RIGHE = r; disegna(); }).catch(() => disegna());
   return box;
 }
 function zoom(c, u) {
