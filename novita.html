@@ -30,6 +30,9 @@
   .sub { color: var(--muted); font-size: 13px; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
   .giorno .sub { margin: -8px 0 12px; }
+  /* titolo del giorno con il pulsante "Stampa proxy" a destra (richiesta di Dome 29/12/2026) */
+  .giorno-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .giorno-head h2 { flex: 1; }
   /* una novità: le immagini (prima / dopo) e sotto il testo; nessuna scritta sopra le immagini (regola di Dome) */
   .novita { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
   .novita:first-of-type { border-top: 0; padding-top: 0; }
@@ -169,7 +172,12 @@ function disegna() {
   const out = [];
   for (const g of giorni.values()) {
     const nNuove = g.voci.filter((n) => n.nuova).length, nAgg = g.voci.length - nNuove;
-    const sez = el("section", { class: "giorno" }, el("h2", {}, g.t),
+    // "Stampa proxy": apre la stampa proxy del deckbuilder con le carte di questo giorno già dentro,
+    // nella quantità della colonna Copies delle schede delle sezioni (la calcola il deckbuilder). Richiesta di Dome 29/12/2026.
+    const codici = [...new Set(g.voci.map((n) => n.codice).filter((c) => PER_ID.has(c)))];
+    const stampa = codici.length ? el("a", { class: "btn", href: "deckbuilder.html?proxy&carte=" + encodeURIComponent(codici.join(",")),
+      title: "Apri la stampa proxy con queste carte, nella quantità del foglio" }, "🖨️ Stampa proxy") : null;
+    const sez = el("section", { class: "giorno" }, el("div", { class: "giorno-head" }, el("h2", {}, g.t), stampa),
       el("div", { class: "sub" }, [nAgg && `${nAgg} ${nAgg === 1 ? "carta aggiornata" : "carte aggiornate"}`, nNuove && `${nNuove} ${nNuove === 1 ? "carta nuova" : "carte nuove"}`].filter(Boolean).join(" · ")));
     for (const n of g.voci) {
       const base = PER_ID.get(n.codice) || { id: n.codice, nome: n.nome, colore: "INCOLORE" };

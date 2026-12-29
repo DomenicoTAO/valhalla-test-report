@@ -527,7 +527,7 @@ function disegnaRegniEditor() {
   if (filtro.regno && !visibili.includes(filtro.regno)) filtro.regno = "";
   disegnaRegniFiltro($("regno"), visibili, filtro.regno, (r) => { filtro.regno = r; disegnaGriglia(); });
 }
-let CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), ARCHETIPI = [], LISTE = {};
+let COPIE = new Map(), CARTE = [], PER_ID = new Map(), PER_IMG = new Map(), PER_PNG = new Map(), ARCHETIPI = [], LISTE = {};
 let mazzo = new Map();      // id -> copie
 let aperta = null;          // nome della lista caricata dal server (null = nuovo mazzo)
 let modificato = false;
@@ -567,9 +567,12 @@ const segnaURL = (url) => { if (vistaAttuale === "editor") history.replaceState(
 
 // ===== Dati =====
 function preparaCarte(righe, sezioni = []) {
-  const stat = new Map();
+  const stat = new Map(); COPIE = new Map();
   for (const { tipo, righe: rr } of sezioni) for (const r of rr) {
-    const id = (r.codice || "").trim(); if (!id || stat.has(id)) continue;
+    const id = (r.codice || "").trim();
+    // copie da stampare (colonna Copies, la più alta tra le righe con quel codice: le versioni inglesi hanno 0)
+    if (id && !isNaN(+r.Copies) && r.Copies !== "") COPIE.set(id.toUpperCase(), Math.max(COPIE.get(id.toUpperCase()) || 0, +r.Copies));
+    if (!id || stat.has(id)) continue;
     const num = (x) => (x === "" || x == null || isNaN(+x)) ? null : +x;
     const tratti = ["keyword", "keyword 1", "keyword 2"].map((k) => trattoDaFile(r[k] || "")).filter(Boolean);
     // cuori: l'immagine è il cuore blu (ice_heart); con hue-rotate(~120deg) nello stile diventa rosso.
@@ -1018,6 +1021,18 @@ function instrada(push = false) {
   if (mod && LISTE[mod]) { if (aperta !== mod) apriLista(mod); vista("editor", { push }); }
   else if (l && LISTE[l]) vista("mazzo", { push, nome: l });
   else if (par.has("nuovo") || par.has("archetipo")) vista("editor", { push });
+  else if (par.has("proxy") && par.get("carte")) {
+    // dalla pagina delle novità: ?proxy&carte=COD1,COD2 → stampa proxy con quelle carte, nella quantità della colonna Copies
+    // (almeno 1). L'indirizzo torna "?proxy", così ricaricando la pagina le carte non si aggiungono di nuovo. Richiesta di Dome 29/12/2026.
+    const perCodice = new Map(CARTE.map((c) => [c.id.toUpperCase(), c.id])), m = new Map(), mancanti = [];
+    for (const k of par.get("carte").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean)) {
+      const id = perCodice.get(k); if (!id) { mancanti.push(k); continue; }
+      m.set(id, Math.max(1, COPIE.get(k) || 0));
+    }
+    disponiInOrdine(m); vista("proxy", { push: false }); history.replaceState(null, "", urlVista("proxy"));
+    const n = [...m.values()].reduce((a, b) => a + b, 0);
+    toast(n ? `${n} ${n === 1 ? "carta caricata" : "carte caricate"} dalle novità` + (mancanti.length ? ` (non trovate: ${mancanti.join(", ")})` : "") : "Nessuna carta trovata.");
+  }
   else if (par.has("proxy")) vista("proxy", { push });
   else { if (push === false && (l || mod) && Object.keys(LISTE).length) toast("Lista non trovata."); vista("liste", { push }); if (!push) history.replaceState(null, "", location.pathname); }
 }
