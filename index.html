@@ -38,6 +38,9 @@
           background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
           border-radius: 999px; padding: 2px 10px; }
   .dato:empty { display: none; }
+  /* Simulatore e Da ritestare solo nei browser con la chiave da amministratore delle segnalazioni (richiesta di Dome, 30/12/2026) */
+  .solo-admin { display: none !important; }
+  body.admin .solo-admin { display: flex !important; }
   .privata { font-size: 12px; color: var(--muted); margin-top: 8px; }
   footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 44px; }
   @media (max-width: 600px) { .wrap { padding-top: 32px; } a.scheda { padding: 14px; } .ico { width: 40px; height: 40px; font-size: 24px; } }
@@ -58,7 +61,7 @@
        (simulatore, matchup, deckbuilder, novità, uscite LCG, spoiler, uscite GACHA, da ritestare), con descrizione e un dato
        in diretta. I dati arrivano dai fogli pubblici e da supreme-fiesta; se una lettura non riesce, la pillola resta nascosta. -->
   <div class="schede">
-    <a class="scheda" href="https://valhallatcg.it/" target="_blank" rel="noopener" style="--c:var(--gold)">
+    <a class="scheda solo-admin" href="https://valhallatcg.it/" target="_blank" rel="noopener" style="--c:var(--gold)">
       <div class="ico">⚔️</div>
       <div><h3>Simulatore</h3>
         <p>Il simulatore per giocare a Valhalla online: è quello dei bug segnalati su Trello.</p>
@@ -101,7 +104,7 @@
         <span class="dato" id="d-gacha"></span></div>
     </a>
     <!-- Pagina privata di Dome (artifact su claude.ai): si apre solo con il suo account, richiesta di Dome 30/12/2026 -->
-    <a class="scheda" href="https://claude.ai/artifact/Ds44ZZQmAJjmDLdXhrfNKw" target="_blank" rel="noopener" style="--c:var(--incolore)">
+    <a class="scheda solo-admin" href="https://claude.ai/artifact/Ds44ZZQmAJjmDLdXhrfNKw" target="_blank" rel="noopener" style="--c:var(--incolore)">
       <div class="ico">🐞</div>
       <div><h3>Da ritestare</h3>
         <p>I bug del simulatore segnalati su Trello, raggruppati per carta, da ritestare e chiudere.</p>
@@ -119,6 +122,10 @@ const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZ
 const LISTE_RAW = "https://raw.githubusercontent.com/DomenicoTAO/supreme-fiesta/master/data.json";
 const csv = (id, nome) => `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nome)}`;
 const $ = (id) => document.getElementById(id);
+// Le schede "Simulatore" e "Da ritestare" si vedono solo nei browser dove Dome ha inserito la chiave da amministratore
+// delle segnalazioni (localStorage "vh-seg-admin", la scrive segnalazioni-comuni.js dopo averne controllato l'hash).
+// Non è un controllo d'accesso: i due link restano quelli che sono, la scheda è solo nascosta agli altri.
+try { if (localStorage.getItem("vh-seg-admin")) document.body.classList.add("admin"); } catch (e) {}
 function parseCSV(text) {
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < text.length; i++) {
