@@ -35,7 +35,8 @@ Tutto gira nel cloud: il PC di Dome non serve.
 ## 2. Pagina pubblica (GitHub Pages)
 
 - Repository pubblico `DomenicoTAO/valhalla-test-report`, branch `main`, pubblicato da GitHub Pages ("Deploy from a branch", main, root). URL: https://domenicotao.github.io/valhalla-test-report/
-- Un solo file: `index.html` (HTML + CSS + JS, nessuna build). `.nojekyll` presente.
+- **Homepage** `index.html` (dal 30/12/2026, richiesta di Dome): una scheda per pagina (Matchup, Deckbuilder, Uscite LCG, Uscite GACHA, Novità, Spoiler e la pagina privata "Da ritestare" del simulatore, artifact di Dome su claude.ai che si apre solo con il suo account) con descrizione e un dato in diretta (`datiDiretti`: partite e match dal Registro, liste da supreme-fiesta, uscite per formato da USCITE, ultima data di NOVITÀ, spoiler non ancora in KODULAR); se una lettura non riesce la pillola resta nascosta. Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_HOME(registro, nListe, uscite, novita, spoiler, carte)`. Tutte le pagine hanno nell'header "🏠 Home" (`./`) e "📊 Matchup" (`matchup.html`).
+- I **matchup** sono in `matchup.html` (fino al 30/12/2026 erano `index.html`; il bot Royal Goslim punta lì con `PAGE_URL`). Un solo file (HTML + CSS + JS, nessuna build). `.nojekyll` presente. Dove sotto si parla di `index.html` per classifica, matrice, tester e carte segnalate, ora è `matchup.html`.
 - La pagina scarica nel browser le schede Registro e Mazzi come CSV da `https://docs.google.com/spreadsheets/d/<ID>/gviz/tq?tqx=out:csv&sheet=<nome>` e calcola tutto in JS: niente dati copiati nel file.
 - Struttura di `index.html`:
   - CSS con variabili colore: regni `--giallo --verde --blu --marrone --rosso --viola`, tester `--dome --marco --fabri --altro`, oro `--gold`. Un mazzo o tester nuovo con prima parola diversa va aggiunto qui.

@@ -1,4 +1,4 @@
-// Segnalazioni delle carte: codice comune a index.html (sezione "Carte segnalate") e uscite.html (zoom delle carte LCG).
+// Segnalazioni delle carte: codice comune a matchup.html (sezione "Carte segnalate") e uscite.html (zoom delle carte LCG).
 // Richiesta di Dome, 29/12/2026: modificare ed eliminare le segnalazioni da entrambe le pagine.
 // - Ogni nuova segnalazione ha un Id e una chiave segreta generati nel browser: la chiave resta nel browser
 //   (localStorage "vh-seg-mie"), nel foglio finisce solo il suo SHA-256 (colonna I, la scrive lo Zap).

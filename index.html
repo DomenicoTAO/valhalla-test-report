@@ -3,654 +3,186 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Valhalla – Test dei matchup</title>
+<title>Valhalla</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #0f1218; --panel: #171c25; --panel2: #1d2430; --line: #2a3342;
-    --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a; --ok: #3fb56d; --bad: #e0574f;
+    --fg: #e9edf3; --muted: #9aa6b8; --gold: #d8b45a;
     --giallo: #e9c43b; --verde: #4cbb6c; --blu: #4b8fe0; --marrone: #b9773d; --rosso: #e0574f; --viola: #9b6be0; --incolore: #a8b0bd;
-    --azzurro: #9fd8ef; --rosa: #e8489c; --grigio: #9a9a9a; /* colori dei file delle icone dei regni (azzurro, rosa, grigio) */
-    --dome: #3cc4b0; --marco: #e05ab0; --fabri: #a8b0bd; --altro: #d9a05b;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #24304a 0%, var(--bg) 60%); color: var(--fg);
          font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45; min-height: 100vh; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 16px 60px; }
-  header { text-align: center; margin-bottom: 26px; }
-  h1 { font-family: Cinzel, serif; font-weight: 800; letter-spacing: .06em; font-size: clamp(26px, 5vw, 44px); margin: 0;
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 48px 16px 80px; }
+  header { text-align: center; margin-bottom: 36px; }
+  h1 { font-family: Cinzel, serif; font-weight: 800; letter-spacing: .1em; font-size: clamp(40px, 8vw, 72px); margin: 0;
        background: linear-gradient(180deg, #f6e7b0, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .tag { color: var(--muted); margin-top: 6px; }
-  .lead { max-width: 720px; margin: 14px auto 0; font-size: 16px; }
-  h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; font-size: 20px; margin: 0 0 4px; color: var(--gold); }
-  .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-  .kpi .v { font-family: Cinzel, serif; font-size: 30px; font-weight: 800; }
-  .kpi .l { color: var(--muted); font-size: 13px; }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
-  /* carte segnalate (dalla pagina delle uscite LCG) */
-  .seg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
-  .seg { display: flex; gap: 12px; background: var(--panel2, #161b24); border: 1px solid var(--line); border-radius: 12px; padding: 10px; align-items: flex-start; }
-  .seg .im { flex: none; width: 84px; aspect-ratio: 63 / 88; border-radius: 7px; overflow: hidden; background: #10141b; border: 1px solid var(--line); }
-  .seg .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .seg .info { flex: 1; min-width: 0; }
-  .seg .nm { font-weight: 700; color: var(--fg); }
-  .seg .cnt { display: flex; gap: 6px; flex-wrap: wrap; margin: 5px 0 6px; }
-  .seg .cnt span { font-size: 12px; border-radius: 999px; padding: 2px 8px; border: 1px solid var(--line); }
-  .seg .cnt .forte { border-color: #e07a5f; color: #f0a890; } .seg .cnt .scarsa { border-color: #6aa9e0; color: #9cc6ee; }
-  .seg .cnt .testare { border-color: #d9b65b; color: #ead08a; } .seg .cnt .fix { border-color: #b48ee0; color: #cdb2ee; }
-  .seg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .seg li { font-size: 13px; line-height: 1.4; border-left: 3px solid var(--line); padding-left: 8px; }
-  .seg li.forte { border-left-color: #e07a5f; } .seg li.scarsa { border-left-color: #6aa9e0; }
-  .seg li.testare { border-left-color: #d9b65b; } .seg li.fix { border-left-color: #b48ee0; }
-  .seg li .chi { color: var(--muted); font-size: 12px; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
-  .grid2 section { margin-bottom: 0; }
-  /* Tester stretta, "Chi ha giocato cosa" con tutto il resto (richiesta di Dome, 21/12/2026) */
-  .grid2.tester-grid { grid-template-columns: minmax(0, 1fr); }
-  #tester th { white-space: nowrap; }
-  @media (min-width: 900px) { .grid2.tester-grid { grid-template-columns: minmax(340px, 1fr) minmax(0, 2fr); } }
-  .scroll { overflow-x: auto; }
-  /* classifica */
-  .bar-row { display: grid; grid-template-columns: 28px minmax(120px, 210px) 1fr 86px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-  .bar-row:last-child { border-bottom: 0; }
-  .pos { font-family: Cinzel, serif; color: var(--muted); text-align: right; }
-  .pos.top { color: var(--gold); }
-  .track { height: 14px; background: var(--panel2); border-radius: 8px; position: relative; overflow: hidden; }
-  .track .fill { position: absolute; inset: 0 auto 0 0; border-radius: 8px; }
-  .track .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #556; }
-  .rec { text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
-  .rec b { font-size: 15px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap;
-          background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in srgb, var(--c) 75%, white); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
-  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
-  .mai { color: var(--muted); font-size: 13px; margin-top: 10px; }
-  /* matrice */
-  table.hm { border-collapse: separate; border-spacing: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
-  table.hm th { font-weight: 500; }
-  table.hm thead th { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; height: 130px; padding: 4px 2px; }
-  table.hm tbody th { text-align: right; white-space: nowrap; padding-right: 6px; }
-  table.hm td { width: 52px; min-width: 52px; height: 40px; text-align: center; border-radius: 6px; background: var(--panel2); line-height: 1.1; }
-  table.hm td .r { font-size: 10px; opacity: .75; }
-  table.hm td.self { background: repeating-linear-gradient(45deg, #222a36, #222a36 4px, #1b212b 4px, #1b212b 8px); }
-  table.hm td.empty { color: #445; }
-  .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 10px; flex-wrap: wrap; }
-  .legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
-  /* tabelle */
-  table.list { width: 100%; border-collapse: collapse; }
-  table.list th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  table.list td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  table.list td.n { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .match { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .score { font-family: Cinzel, serif; font-weight: 800; font-size: 16px; padding: 0 4px; }
-  .com { color: var(--muted); font-size: 13px; margin-top: 4px; font-style: italic; }
-  .win { outline: 2px solid var(--gold); outline-offset: 1px; }
-  .modal-bg { position: fixed; inset: 0; background: rgba(5,8,14,.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
-  .modal-bg.open { display: flex; }
-  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; width: min(640px, 100%); max-height: 85vh; overflow: auto; padding: 18px 18px 8px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  .modal-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-  .modal-head .vs { color: var(--muted); font-family: Cinzel, serif; }
-  .modal-close { margin-left: auto; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; }
-  .modal .tot { font-family: Cinzel, serif; font-size: 22px; margin: 4px 0 10px; }
-  .modal .item { border-top: 1px solid var(--line); padding: 10px 0; }
-  .modal .item .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .modal .item .d { color: var(--muted); font-size: 12px; margin-right: 4px; }
-  .modal .item .com { font-size: 14px; color: var(--fg); font-style: normal; margin-top: 6px; }
-  .modal .item .com.none { color: var(--muted); font-style: italic; }
-  .pill .ireg { width: 16px; height: 16px; object-fit: contain; margin: 0 -2px 0 -2px; }
-  .pill.conicona::before { display: none; }
-  th .ireg { width: 16px; height: 16px; object-fit: contain; vertical-align: -3px; margin-right: 4px; }
-  .pill.arch { cursor: pointer; } .pill.arch:hover { border-color: var(--c); color: white; }
-  table.hm tbody th { cursor: pointer; } table.hm tbody th:hover { text-decoration: underline; }
-  .lista { border-top: 1px solid var(--line); padding: 10px 0; }
-  .lista .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .lista .nm { font-weight: 600; }
-  .lista .meta { color: var(--muted); font-size: 12px; }
-  .lista a, .btn { margin-left: auto; color: var(--gold); font-size: 13px; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; white-space: nowrap; }
-  .lista a:hover, .btn:hover { border-color: var(--gold); }
-  .carte { font-size: 13px; margin-top: 6px; line-height: 1.6; }
-  .carte .q { color: var(--gold); font-weight: 600; }
-  .carte .lab { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
-  .nucleo { background: var(--panel2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
-  table.hm td.click { cursor: pointer; transition: transform .1s; }
-  table.hm td.click:hover { transform: scale(1.08); outline: 1px solid var(--gold); }
-  .hint { color: var(--gold); font-size: 12px; margin: -6px 0 10px; }
-  /* interruttore Mazzi / Colori (classifica e mazzo contro mazzo) */
-  .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
-  .sec-head h2 { margin: 0; }
-  .vista-sw { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: rgba(255,255,255,.03); flex: none; }
-  .vista-sw button { border: 0; background: none; color: var(--muted, #9aa3b2); font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 999px; cursor: pointer; }
-  .vista-sw button.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); font-weight: 600; }
-  table.hm { margin: 0 auto; } /* griglie mazzo contro mazzo e colore contro colore centrate (richiesta di Dome) */
-  table.hm.colori thead th { height: 70px; }
-  .col-mazzi { font-size: 11px; color: var(--muted, #9aa3b2); margin-top: 3px; white-space: normal; }
-  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 26px; }
-  .err { color: var(--bad); }
-  .loading { color: var(--muted); text-align: center; padding: 30px; }
-  @media (max-width: 560px) { .bar-row { grid-template-columns: 22px 1fr 70px; } .bar-row .track { grid-column: 2 / 4; grid-row: 2; } }
+  .tag { color: var(--muted); font-family: Cinzel, serif; letter-spacing: .08em; margin-top: 6px; }
+  .righe { display: flex; justify-content: center; gap: 6px; margin-top: 16px; }
+  .righe span { width: 28px; height: 4px; border-radius: 2px; }
+  .gruppo { margin-top: 28px; }
+  .gruppo > h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .06em; font-size: 15px; color: var(--muted); margin: 0 0 12px 2px; text-transform: uppercase; }
+  .schede { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+  a.scheda { --c: var(--gold); display: flex; gap: 14px; align-items: flex-start; text-decoration: none; color: inherit;
+             background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; position: relative; overflow: hidden;
+             transition: border-color .15s, transform .15s, background .15s; }
+  a.scheda::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); opacity: .85; }
+  a.scheda:hover, a.scheda:focus-visible { border-color: color-mix(in srgb, var(--c) 70%, var(--line)); background: color-mix(in srgb, var(--c) 6%, var(--panel)); transform: translateY(-2px); outline: none; }
+  .ico { font-size: 30px; line-height: 1; flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px;
+         background: color-mix(in srgb, var(--c) 16%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  .scheda h3 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .04em; font-size: 19px; margin: 0; color: var(--fg); }
+  .scheda p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .dato { display: inline-block; margin-top: 10px; font-size: 12.5px; color: color-mix(in srgb, var(--c) 75%, white);
+          background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+          border-radius: 999px; padding: 2px 10px; }
+  .dato:empty { display: none; }
+  .privata { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 44px; }
+  @media (max-width: 600px) { .wrap { padding-top: 32px; } a.scheda { padding: 14px; } .ico { width: 40px; height: 40px; font-size: 24px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>VALHALLA</h1>
-    <div class="tag">Test dei matchup · <a href="deckbuilder.html" style="color:var(--gold)">🃏 Deckbuilder</a> · <a href="novita.html" style="color:var(--gold)">🆕 Novità</a> · <a href="uscite.html?f=GACHA" style="color:var(--gold)">🎰 Uscite GACHA</a> · <a href="uscite.html?f=LCG" style="color:var(--gold)">📦 Uscite LCG</a> · <a href="spoiler.html" style="color:var(--gold)">👁 Spoiler</a></div>
-    <p class="lead" id="sintesi">Caricamento dei risultati…</p>
+    <div class="tag">Il sito dei test</div>
+    <div class="righe" aria-hidden="true">
+      <span style="background:var(--giallo)"></span><span style="background:var(--verde)"></span><span style="background:var(--blu)"></span>
+      <span style="background:var(--marrone)"></span><span style="background:var(--viola)"></span><span style="background:var(--incolore)"></span>
+    </div>
   </header>
 
-  <div class="kpis">
-    <div class="kpi"><div class="v" id="k-partite">–</div><div class="l">partite giocate</div></div>
-    <div class="kpi"><div class="v" id="k-match">–</div><div class="l">match registrati</div></div>
-    <div class="kpi"><div class="v" id="k-mu">–</div><div class="l">matchup provati su <span id="k-mu-tot">66</span></div></div>
-    <div class="kpi"><div class="v" id="k-combo">–</div><div class="l">combinazioni mazzo+giocatore su <span id="k-combo-tot">396</span></div></div>
-  </div>
-
-  <section>
-    <div class="sec-head"><h2 id="t-classifica">Classifica dei mazzi</h2><div class="vista-sw" data-per="classifica" role="group" aria-label="Raggruppa per"><button data-v="mazzi">Mazzi</button><button data-v="colori">Colori</button></div></div>
-    <p class="sub" id="s-classifica">Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto.</p>
-    <p class="hint" id="h-classifica">👆 Tocca il nome di un mazzo per vedere le sue liste.</p>
-    <div id="classifica" class="loading">…</div>
-  </section>
-
-  <section>
-    <div class="sec-head"><h2 id="t-matrice">Mazzo contro mazzo</h2><div class="vista-sw" data-per="matrice" role="group" aria-label="Raggruppa per"><button data-v="mazzi">Mazzi</button><button data-v="colori">Colori</button></div></div>
-    <p class="sub" id="s-matrice">Ogni casella: quanto vince il mazzo della riga contro quello della colonna, e sotto il risultato (vinte–perse).</p>
-    <p class="hint">👆 Tocca una casella colorata per vedere tutti i match e i commenti di quel matchup.</p>
-    <div class="scroll" id="matrice"></div>
-    <div class="legend">
-      <span><span class="sw" style="background:rgba(63,181,109,.75)"></span>la riga vince</span>
-      <span><span class="sw" style="background:rgba(224,87,79,.75)"></span>la riga perde</span>
-      <span><span class="sw" style="background:var(--panel2)"></span>mai giocato</span>
+  <!-- Homepage (richiesta di Dome, 30/12/2026): una scheda per pagina con descrizione e un dato in diretta.
+       I dati arrivano dai fogli pubblici e da supreme-fiesta; se una lettura non riesce, la pillola resta nascosta. -->
+  <div class="gruppo">
+    <h2>Test</h2>
+    <div class="schede">
+      <a class="scheda" href="matchup.html" style="--c:var(--gold)">
+        <div class="ico">📊</div>
+        <div><h3>Matchup</h3>
+          <p>Classifica dei mazzi, tabella mazzo contro mazzo, chi ha giocato cosa, ultimi match e carte segnalate.</p>
+          <span class="dato" id="d-matchup"></span></div>
+      </a>
+      <a class="scheda" href="deckbuilder.html" style="--c:var(--blu)">
+        <div class="ico">🃏</div>
+        <div><h3>Deckbuilder</h3>
+          <p>Le liste salvate, la costruzione dei mazzi con tutti i filtri e la stampa proxy in PDF.</p>
+          <span class="dato" id="d-liste"></span></div>
+      </a>
     </div>
-  </section>
-
-  <div class="grid2 tester-grid">
-    <section>
-      <h2>Tester</h2>
-      <p class="sub">Partite giocate e vinte da ciascuno, mirror compresi.</p>
-      <div id="tester"></div>
-    </section>
-    <section>
-      <h2>Chi ha giocato cosa</h2>
-      <p class="sub">Vinte–perse di ogni tester con ogni mazzo.</p>
-      <div class="scroll" id="tester-mazzi"></div>
-    </section>
   </div>
 
-  <section style="margin-top:18px">
-    <h2>Ultimi match</h2>
-    <p class="sub">I 20 match più recenti.</p>
-    <div class="scroll" id="ultimi"></div>
-  </section>
+  <div class="gruppo">
+    <h2>Carte</h2>
+    <div class="schede">
+      <a class="scheda" href="uscite.html?f=LCG" style="--c:var(--verde)">
+        <div class="ico">📦</div>
+        <div><h3>Uscite LCG</h3>
+          <p>Le carte di ogni uscita LCG, ordinate per colore. Toccando una carta la puoi segnalare (troppo forte, troppo scarsa, da testare, fix).</p>
+          <span class="dato" id="d-lcg"></span></div>
+      </a>
+      <a class="scheda" href="uscite.html?f=GACHA" style="--c:var(--viola)">
+        <div class="ico">🎰</div>
+        <div><h3>Uscite GACHA</h3>
+          <p>Le carte di ogni uscita GACHA, divise per gruppo, con codici e versioni vecchie.</p>
+          <span class="dato" id="d-gacha"></span></div>
+      </a>
+      <a class="scheda" href="novita.html" style="--c:var(--marrone)">
+        <div class="ico">🆕</div>
+        <div><h3>Novità</h3>
+          <p>Le carte aggiornate e quelle nuove, giorno per giorno, con la versione di prima accanto a quella di adesso.</p>
+          <span class="dato" id="d-novita"></span></div>
+      </a>
+      <a class="scheda" href="spoiler.html" style="--c:var(--rosso)">
+        <div class="ico">👁</div>
+        <div><h3>Spoiler</h3>
+          <p>Le prossime carte: quelle già previste nelle uscite ma non ancora nel gioco.</p>
+          <span class="dato" id="d-spoiler"></span></div>
+      </a>
+    </div>
+  </div>
 
-  <section style="margin-top:18px">
-    <h2>Carte segnalate</h2>
-    <p class="sub">Carte che qualcuno trova troppo forti o troppo scarse, da testare o da sistemare con un fix, con i commenti. Si segnalano toccando una carta nella pagina delle <a href="uscite.html?f=LCG" style="color:var(--gold)">uscite LCG</a>.</p>
-    <div id="segnalate"><p class="sub">Caricamento…</p></div>
-  </section>
+  <div class="gruppo">
+    <h2>Simulatore</h2>
+    <div class="schede">
+      <!-- Pagina privata di Dome (artifact su claude.ai): si apre solo con il suo account, richiesta di Dome 30/12/2026 -->
+      <a class="scheda" href="https://claude.ai/artifact/Ds44ZZQmAJjmDLdXhrfNKw" target="_blank" rel="noopener" style="--c:var(--incolore)">
+        <div class="ico">🐞</div>
+        <div><h3>Da ritestare</h3>
+          <p>I bug del simulatore segnalati su Trello, raggruppati per carta, da ritestare e chiudere.</p>
+          <div class="privata">🔒 Privata: si apre solo con l'account di Dome</div></div>
+      </a>
+    </div>
+  </div>
 
-  <div class="modal-bg" id="modal-bg"><div class="modal" role="dialog" aria-modal="true" id="modal"></div></div>
-
-  <footer>Dati dal foglio "Valhalla – Test matchup", aggiornati ogni volta che apri la pagina · <span id="agg"></span></footer>
+  <footer>Valhalla LCG · dati letti in diretta dai fogli del gioco</footer>
 </div>
 
-<script src="segnalazioni-comuni.js?v=1"></script>
 <script>
-const SHEET = "1DnR1ElGDyMdPvU7h4JnhxV_8b7RhPrBHXRakjdatPfA";
-const csvUrl = (sheet) => `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}&t=${Date.now()}`;
-const TESTER = ["Dome", "Marco", "Fabri", "Altro"];
-
+const SHEET = "1DnR1ElGDyMdPvU7h4JnhxV_8b7RhPrBHXRakjdatPfA";   // foglio dei test (Registro)
+const FOGLIO = "198pW3C_csCRIBGr-4LxTTXCIt4IEmN2Hdw0It_pelK8";  // foglio VALHALLA (USCITE, NOVITÀ, SPOILER)
+const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
+const LISTE_RAW = "https://raw.githubusercontent.com/DomenicoTAO/supreme-fiesta/master/data.json";
+const csv = (id, nome) => `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nome)}`;
+const $ = (id) => document.getElementById(id);
 function parseCSV(text) {
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (q) {
-      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') q = false;
-      else cell += ch;
-    } else if (ch === '"') q = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
-    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
-    else if (ch !== "\r") cell += ch;
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; } else if (ch !== "\r") cell += ch;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
-  const [head, ...body] = rows;
+  const [head = [], ...body] = rows;
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()])));
 }
+const testo = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.text(); };
+const righe = async (url) => parseCSV(await testo(url));
+const scrivi = (id, t) => { if (t) $(id).textContent = t; };
+const plur = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
+const dataIt = (s) => { const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : s; };
 
-const el = (tag, attrs = {}, ...kids) => {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "style") e.style.cssText = v; else if (k === "class") e.className = v; else e.setAttribute(k, v);
+// I dati: ognuno per conto suo, un errore non blocca gli altri.
+function datiDiretti(registro, liste, uscite, novita, spoiler, carte) {
+  if (registro) {
+    const r = registro.filter((x) => x["Mazzo 1"] && x["Mazzo 2"]);
+    const partite = r.reduce((s, x) => s + (+x["Vinte 1"] || 0) + (+x["Vinte 2"] || 0), 0);
+    if (r.length) scrivi("d-matchup", `${plur(partite, "partita", "partite")} · ${plur(r.length, "match", "match")}`);
   }
-  for (const k of kids.flat()) if (k != null) e.append(k instanceof Node ? k : String(k));
-  return e;
-};
-// colore e regno di ogni archetipo, ricavati dalle liste salvate del deckbuilder (regola di Dome):
-// colore = quello della maggior parte delle liste; simbolo del regno = se la maggior parte delle liste ha almeno 20 carte di quel regno.
-// Senza liste (o senza maggioranza) il colore resta quello della prima parola del nome e il simbolo non c'è.
-const ARCH = new Map();
-const SOGLIA_REGNO = 20;
-const REGNI_ICONA = ["ASGARD", "VANAHEIM", "MIDGARD", "JOTUNHEIM", "HEL", "MUSPELHEIM", "NIFLHEIM", "ALFHEIM", "NIDAVELLIR"];
-function calcolaArchetipi({ liste, carte }) {
-  const perImg = new Map(carte.map((r) => [r.jpg, r]));
-  const perArch = new Map();
-  for (const l of Object.values(liste || {})) {
-    if (!l || !l.archetipo) continue;
-    const regni = new Map(), colori = new Map();
-    for (const img of l.imgs || []) {
-      const r = perImg.get(img); if (!r) continue;
-      const col = (r.colore || "").toUpperCase(), rg = (r.regno || "").toUpperCase();
-      if (String(r.token).toUpperCase() === "TRUE") continue; // token e Valhalla Calling Me non contano
-      if (col && col !== "INCOLORE") colori.set(col, (colori.get(col) || 0) + 1);
-      if (rg && rg !== "INCOLORE") regni.set(rg, (regni.get(rg) || 0) + 1);
-    }
-    const colore = (l.color && String(l.color).toUpperCase() !== "INCOLORE") ? String(l.color).toUpperCase() : ([...colori].sort((a, b) => b[1] - a[1])[0] || [])[0];
-    const regno = ([...regni].find(([, n]) => n >= SOGLIA_REGNO) || [])[0];
-    if (!perArch.has(l.archetipo)) perArch.set(l.archetipo, []);
-    perArch.get(l.archetipo).push({ colore, regno });
+  if (liste) scrivi("d-liste", plur(liste, "lista salvata", "liste salvate"));
+  if (uscite) {
+    const n = (f) => uscite.filter((u) => (u.Formato || "").toUpperCase().trim() === f && (u["Nome uscita"] || u.Gruppi || u["Carte singole"])).length;
+    if (n("LCG")) scrivi("d-lcg", plur(n("LCG"), "uscita", "uscite"));
+    if (n("GACHA")) scrivi("d-gacha", plur(n("GACHA"), "uscita", "uscite"));
   }
-  ARCH.clear();
-  for (const [a, ls] of perArch) {
-    const maggioranza = (k) => { const c = new Map(); for (const x of ls) if (x[k]) c.set(x[k], (c.get(x[k]) || 0) + 1); const [v, n] = [...c].sort((p, q) => q[1] - p[1])[0] || []; return n > ls.length / 2 ? v : null; };
-    ARCH.set(a, { colore: maggioranza("colore"), regno: maggioranza("regno"), liste: ls.length });
+  if (novita) {
+    const date = novita.filter((x) => x.Codice && !/impaginazione/i.test(x["Cosa cambia"] || "")).map((x) => x.Data).filter((d) => /^\d{4}-\d{2}-\d{2}/.test(d)).sort();
+    if (date.length) scrivi("d-novita", `ultimo aggiornamento ${dataIt(date[date.length - 1])}`);
+  }
+  if (spoiler && carte) {
+    const inGioco = new Set(carte.map((c) => (c.id || "").toUpperCase().trim()));
+    const n = new Set(spoiler.map((s) => (s.Codice || "").toUpperCase().trim()).filter((c) => c && !c.includes("?") && !inGioco.has(c))).size;
+    scrivi("d-spoiler", n ? plur(n, "carta in arrivo", "carte in arrivo") : "per ora nessuno spoiler");
   }
 }
-const coloreMazzo = (n) => { const a = ARCH.get(n); const c = a && a.colore ? a.colore : (String(n).split(" ")[0] || ""); return `var(--${c.toLowerCase()}, #888)`; };
-// colore del file dell'icona del regno (giallo.png, verde.png, …): usato nei nomi della tabella mazzo contro mazzo
-const COLORE_ICONA = { ASGARD: "giallo", VANAHEIM: "verde", MIDGARD: "blu", JOTUNHEIM: "marrone", HEL: "viola", MUSPELHEIM: "rosso", NIFLHEIM: "azzurro", ALFHEIM: "rosa", NIDAVELLIR: "grigio" };
-const coloreMatrice = (n) => { const a = ARCH.get(n); return a && a.regno && COLORE_ICONA[a.regno] ? `var(--${COLORE_ICONA[a.regno]})` : coloreMazzo(n); };
-const iconaArch = (n) => { const a = ARCH.get(n); return a && a.regno && REGNI_ICONA.includes(a.regno) ? el("img", { class: "ireg", src: `icone/regni/${a.regno.toLowerCase()}.png`, alt: a.regno, title: `Regno principale: ${a.regno[0] + a.regno.slice(1).toLowerCase()}` }) : null; };
-// pill dell'archetipo: toccandola si aprono le sue liste
-const pillMazzo = (n) => { const ic = iconaArch(n); const p = el("span", { class: "pill arch" + (ic ? " conicona" : ""), style: `--c:${coloreMazzo(n)}`, title: `Liste di ${n}` }, ic, n); p.addEventListener("click", (e) => { e.stopPropagation(); apriArchetipo(n); }); return p; };
-const pillTester = (n) => el("span", { class: "pill", style: `--c:var(--${n.toLowerCase()}, #888)` }, n);
-const pct = (v) => Math.round(v * 100) + "%";
-const heat = (p) => { const t = Math.abs(p - .5) * 2; return p >= .5 ? `rgba(63,181,109,${.18 + .6 * t})` : `rgba(224,87,79,${.18 + .6 * t})`; };
-const fmtData = (s) => { const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[3]}/${m[2]}/${m[1]}`; return s; };
-
-let ultimiDati = null, archetipiCaricati = false;
-function render(registro, mazziRows) {
-  ultimiDati = [registro, mazziRows];
-  // le liste del deckbuilder arrivano dopo: quando ci sono, si ridisegna con colori e simboli degli archetipi
-  if (!archetipiCaricati) { archetipiCaricati = true; caricaListe().then((d) => { calcolaArchetipi(d); render(...ultimiDati); }).catch(() => {}); }
-  const mazzi = mazziRows.map((r) => r.Mazzo).filter(Boolean);
-  const M = registro
-    .map((r, i) => ({ i, data: r.Data, m1: r["Mazzo 1"], p1: r["Pilota 1"], m2: r["Mazzo 2"], p2: r["Pilota 2"], v1: +r["Vinte 1"] || 0, v2: +r["Vinte 2"] || 0, com: r.Commento, carte: r["Carte chiave"] }))
-    .filter((r) => r.m1 && r.m2 && r.v1 + r.v2 > 0);
-
-  // aggregati
-  const deck = new Map(mazzi.map((m) => [m, { m, v: 0, p: 0 }]));
-  const mu = new Map(), tester = new Map(), tm = new Map(), combo = new Set(), muSet = new Set();
-  const add = (map, k, init) => { if (!map.has(k)) map.set(k, init()); return map.get(k); };
-  for (const r of M) {
-    for (const [p, m, v, q] of [[r.p1, r.m1, r.v1, r.v2], [r.p2, r.m2, r.v2, r.v1]]) {
-      const t = add(tester, p, () => ({ p, v: 0, q: 0 })); t.v += v; t.q += q;
-      const x = add(tm, p + "|" + m, () => ({ v: 0, q: 0 })); x.v += v; x.q += q;
-    }
-    if (r.m1 === r.m2) continue;
-    combo.add([r.m1 + r.p1, r.m2 + r.p2].sort().join("|")); muSet.add([r.m1, r.m2].sort().join("|"));
-    for (const [a, b, va, vb] of [[r.m1, r.m2, r.v1, r.v2], [r.m2, r.m1, r.v2, r.v1]]) {
-      const d = add(deck, a, () => ({ m: a, v: 0, p: 0 })); d.v += va; d.p += vb;
-      const x = add(mu, a + "|" + b, () => ({ v: 0, p: 0 })); x.v += va; x.p += vb;
-    }
-  }
-  const partite = M.reduce((s, r) => s + r.v1 + r.v2, 0);
-  const nM = mazzi.length;
-  document.getElementById("k-partite").textContent = partite;
-  document.getElementById("k-match").textContent = M.length;
-  document.getElementById("k-mu").textContent = muSet.size;
-  document.getElementById("k-mu-tot").textContent = nM * (nM - 1) / 2;
-  document.getElementById("k-combo").textContent = combo.size;
-  document.getElementById("k-combo-tot").textContent = nM * (nM - 1) / 2 * 6;
-
-  // classifica
-  const cl = [...deck.values()].map((d) => ({ ...d, n: d.v + d.p, r: d.v + d.p ? d.v / (d.v + d.p) : null }));
-  const gioc = cl.filter((d) => d.n).sort((a, b) => b.r - a.r || b.n - a.n);
-  const mai = cl.filter((d) => !d.n).map((d) => d.m);
-  const box = document.getElementById("classifica"); box.className = ""; box.replaceChildren();
-  let rank = 0, prev = null;
-  gioc.forEach((d, i) => {
-    if (d.r !== prev) { rank = i + 1; prev = d.r; }
-    const fill = el("div", { class: "fill", style: `width:${Math.max(2, d.r * 100)}%;background:linear-gradient(90deg, color-mix(in srgb, ${coloreMazzo(d.m)} 55%, transparent), ${coloreMazzo(d.m)})` });
-    box.append(el("div", { class: "bar-row" },
-      el("div", { class: "pos" + (rank <= 3 ? " top" : "") }, rank),
-      el("div", {}, pillMazzo(d.m)),
-      el("div", { class: "track" }, fill, el("div", { class: "mid" })),
-      el("div", { class: "rec" }, el("b", {}, pct(d.r)), " ", `${d.v}–${d.p}`)));
-  });
-  if (!gioc.length) box.append(el("p", { class: "sub" }, "Ancora nessun match registrato."));
-  if (mai.length) box.append(el("div", { class: "mai" }, "Mai giocati: ", mai.join(", ")));
-
-  // sintesi
-  const s = document.getElementById("sintesi");
-  if (gioc.length) {
-    const top = gioc[0], bot = gioc[gioc.length - 1];
-    s.textContent = `Dopo ${partite} partite in ${M.length} match, in testa c'è ${top.m} (${pct(top.r)}, ${top.v}–${top.p})` +
-      (gioc.length > 1 ? `, in fondo ${bot.m} (${pct(bot.r)}, ${bot.v}–${bot.p})` : "") +
-      (mai.length ? `. ${mai.length} mazzi non sono ancora stati giocati.` : ".");
-  } else s.textContent = "Ancora nessun match registrato.";
-
-  // matrice
-  const t = el("table", { class: "hm" });
-  const thead = el("thead", {}, el("tr", {}, el("th"), mazzi.map((m) => el("th", { style: `color:color-mix(in srgb, ${coloreMatrice(m)} 80%, white)` }, m))));
-  const tbody = el("tbody");
-  for (const a of mazzi) {
-    const th = el("th", { style: `color:color-mix(in srgb, ${coloreMatrice(a)} 80%, white)`, title: `Liste di ${a}` }, a);
-    th.addEventListener("click", () => apriArchetipo(a));
-    const tr = el("tr", {}, th);
-    for (const b of mazzi) {
-      if (a === b) { tr.append(el("td", { class: "self" })); continue; }
-      const x = mu.get(a + "|" + b);
-      if (!x) { tr.append(el("td", { class: "empty" }, "·")); continue; }
-      const p = x.v / (x.v + x.p);
-      const td = el("td", { class: "click", style: `background:${heat(p)}`, title: `${a} contro ${b}: ${x.v}–${x.p} – tocca per i dettagli` }, el("div", {}, pct(p)), el("div", { class: "r" }, `${x.v}–${x.p}`));
-      td.addEventListener("click", () => apriMatchup(a, b, M));
-      tr.append(td);
-    }
-    tbody.append(tr);
-  }
-  t.append(thead, tbody);
-  document.getElementById("matrice").replaceChildren(t);
-  vistaColori(M, mazzi);
-
-  // tester
-  const tt = el("table", { class: "list" }, el("thead", {}, el("tr", {}, ["Tester", "Partite", "Vinte–perse", "%"].map((h) => el("th", {}, h)))));
-  const tb = el("tbody");
-  [...tester.values()].sort((a, b) => b.v / (b.v + b.q) - a.v / (a.v + a.q)).forEach((x) => {
-    const p = x.v / (x.v + x.q);
-    tb.append(el("tr", {}, el("td", {}, pillTester(x.p)), el("td", { class: "n" }, x.v + x.q), el("td", { class: "n" }, `${x.v}–${x.q}`), el("td", { class: "n", style: `background:${heat(p)}` }, pct(p))));
-  });
-  tt.append(tb);
-  document.getElementById("tester").replaceChildren(tester.size ? tt : el("p", { class: "sub" }, "Nessun match."));
-
-  // tester x mazzo
-  const tx = el("table", { class: "list" }, el("thead", {}, el("tr", {}, el("th", {}, "Mazzo"), TESTER.map((n) => el("th", { style: "text-align:center" }, pillTester(n))))));
-  const txb = el("tbody");
-  for (const m of mazzi) {
-    txb.append(el("tr", {}, el("td", {}, pillMazzo(m)), TESTER.map((n) => {
-      const x = tm.get(n + "|" + m);
-      return x ? el("td", { class: "n", style: `background:${heat(x.v / (x.v + x.q))}` }, `${x.v}–${x.q}`) : el("td", { class: "n", style: "color:#445" }, "·");
-    })));
-  }
-  tx.append(txb);
-  document.getElementById("tester-mazzi").replaceChildren(tx);
-
-  // ultimi
-  const ul = el("table", { class: "list" }, el("thead", {}, el("tr", {}, ["Data", "Match"].map((h) => el("th", {}, h)))));
-  const ulb = el("tbody");
-  M.slice().reverse().slice(0, 20).forEach((r) => {
-    const a = pillMazzo(r.m1), b = pillMazzo(r.m2);
-    if (r.v1 > r.v2) a.classList.add("win"); if (r.v2 > r.v1) b.classList.add("win");
-    const cell = el("td", {}, el("div", { class: "match" }, a, pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), b, pillTester(r.p2)));
-    const note = [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ");
-    if (note) cell.append(el("div", { class: "com" }, note));
-    ulb.append(el("tr", {}, el("td", { class: "n" }, fmtData(r.data)), cell));
-  });
-  ul.append(ulb);
-  document.getElementById("ultimi").replaceChildren(M.length ? ul : el("p", { class: "sub" }, "Nessun match."));
-
-  document.getElementById("agg").textContent = "letti alle " + new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-}
-
-
-// ===== Vista per colore (classifica e mazzo contro mazzo) =====
-// Interruttore Mazzi/Colori in alto a destra delle due schede (richiesta di Dome, 21/12/2026). Scelta ricordata nel browser.
-// Colore di un mazzo = lo stesso delle pill (maggioranza delle liste, altrimenti prima parola del nome).
-// Le partite tra due mazzi dello stesso colore non contano (come i mirror nella vista per mazzo).
-const ORDINE_COLORI = ["GIALLO", "VERDE", "BLU", "MARRONE", "ROSSO", "VIOLA", "INCOLORE"];
-const VISTA = { classifica: "mazzi", matrice: "mazzi" };
-try { Object.assign(VISTA, JSON.parse(localStorage.getItem("vh-vista-colori") || "{}")); } catch (e) {}
-const coloreDi = (m) => { const a = ARCH.get(m); return String(a && a.colore ? a.colore : (String(m).split(" ")[0] || "")).toUpperCase(); };
-const nomeColore = (c) => c.charAt(0) + c.slice(1).toLowerCase();
-const pillColore = (c) => el("span", { class: "pill", style: `--c:var(--${c.toLowerCase()}, #888)` }, nomeColore(c));
-const TESTI = {
-  classifica: { mazzi: ["Classifica dei mazzi", "Percentuale di partite vinte (mirror esclusi). La linea al centro è il 50%. Con poche partite i numeri oscillano molto."],
-    colori: ["Classifica dei colori", "Partite vinte dai mazzi di ogni colore contro i mazzi degli altri colori (le partite tra mazzi dello stesso colore non contano). La linea al centro è il 50%."] },
-  matrice: { mazzi: ["Mazzo contro mazzo", "Ogni casella: quanto vince il mazzo della riga contro quello della colonna, e sotto il risultato (vinte–perse)."],
-    colori: ["Colore contro colore", "Ogni casella: quanto vincono i mazzi del colore della riga contro quelli del colore della colonna, e sotto il risultato (vinte–perse)."] },
-};
-function aggiornaInterruttori() {
-  for (const k of ["classifica", "matrice"]) {
-    document.querySelectorAll(`.vista-sw[data-per="${k}"] button`).forEach((b) => { b.classList.toggle("on", b.dataset.v === VISTA[k]); b.setAttribute("aria-pressed", b.dataset.v === VISTA[k]); });
-    document.getElementById("t-" + k).textContent = TESTI[k][VISTA[k]][0];
-    document.getElementById("s-" + k).textContent = TESTI[k][VISTA[k]][1];
-  }
-  document.getElementById("h-classifica").style.display = VISTA.classifica === "colori" ? "none" : "";
-}
-document.querySelectorAll(".vista-sw button").forEach((b) => b.addEventListener("click", () => {
-  const k = b.closest(".vista-sw").dataset.per; if (VISTA[k] === b.dataset.v) return;
-  VISTA[k] = b.dataset.v;
-  try { localStorage.setItem("vh-vista-colori", JSON.stringify(VISTA)); } catch (e) {}
-  if (ultimiDati) render(...ultimiDati); else aggiornaInterruttori();
-}));
-aggiornaInterruttori();
-function vistaColori(M, mazzi) {
-  aggiornaInterruttori();
-  if (VISTA.classifica !== "colori" && VISTA.matrice !== "colori") return;
-  const colori = ORDINE_COLORI.filter((c) => mazzi.some((m) => coloreDi(m) === c));
-  for (const m of mazzi) { const c = coloreDi(m); if (!colori.includes(c)) colori.push(c); }
-  const perColore = new Map(colori.map((c) => [c, mazzi.filter((m) => coloreDi(m) === c)]));
-  const tot = new Map(colori.map((c) => [c, { c, v: 0, p: 0 }])), cc = new Map();
-  for (const r of M) {
-    const a = coloreDi(r.m1), b = coloreDi(r.m2);
-    if (a === b) continue;
-    for (const [x, y, vx, vy] of [[a, b, r.v1, r.v2], [b, a, r.v2, r.v1]]) {
-      if (!tot.has(x)) tot.set(x, { c: x, v: 0, p: 0 });
-      tot.get(x).v += vx; tot.get(x).p += vy;
-      const k = x + "|" + y; if (!cc.has(k)) cc.set(k, { v: 0, p: 0 }); cc.get(k).v += vx; cc.get(k).p += vy;
-    }
-  }
-  if (VISTA.classifica === "colori") {
-    const box = document.getElementById("classifica"); box.className = ""; box.replaceChildren();
-    const cl = [...tot.values()].map((d) => ({ ...d, n: d.v + d.p, r: d.v + d.p ? d.v / (d.v + d.p) : null }));
-    const gioc = cl.filter((d) => d.n).sort((a, b) => b.r - a.r || b.n - a.n), mai = cl.filter((d) => !d.n).map((d) => nomeColore(d.c));
-    let rank = 0, prev = null;
-    gioc.forEach((d, i) => {
-      if (d.r !== prev) { rank = i + 1; prev = d.r; }
-      const col = `var(--${d.c.toLowerCase()}, #888)`;
-      const fill = el("div", { class: "fill", style: `width:${Math.max(2, d.r * 100)}%;background:linear-gradient(90deg, color-mix(in srgb, ${col} 55%, transparent), ${col})` });
-      box.append(el("div", { class: "bar-row" },
-        el("div", { class: "pos" + (rank <= 3 ? " top" : "") }, rank),
-        el("div", {}, pillColore(d.c), el("div", { class: "col-mazzi" }, (perColore.get(d.c) || []).join(", "))),
-        el("div", { class: "track" }, fill, el("div", { class: "mid" })),
-        el("div", { class: "rec" }, el("b", {}, pct(d.r)), " ", `${d.v}–${d.p}`)));
-    });
-    if (!gioc.length) box.append(el("p", { class: "sub" }, "Ancora nessuna partita tra colori diversi."));
-    if (mai.length) box.append(el("div", { class: "mai" }, "Mai giocati: ", mai.join(", ")));
-  }
-  if (VISTA.matrice === "colori") {
-    const stile = (c) => `color:color-mix(in srgb, var(--${c.toLowerCase()}, #888) 80%, white)`;
-    const t = el("table", { class: "hm colori" });
-    const thead = el("thead", {}, el("tr", {}, el("th"), colori.map((c) => el("th", { style: stile(c), title: (perColore.get(c) || []).join(", ") }, nomeColore(c)))));
-    const tbody = el("tbody");
-    for (const a of colori) {
-      const tr = el("tr", {}, el("th", { style: stile(a), title: (perColore.get(a) || []).join(", ") }, nomeColore(a)));
-      for (const b of colori) {
-        if (a === b) { tr.append(el("td", { class: "self" })); continue; }
-        const x = cc.get(a + "|" + b);
-        if (!x) { tr.append(el("td", { class: "empty" }, "·")); continue; }
-        const p = x.v / (x.v + x.p);
-        const td = el("td", { class: "click", style: `background:${heat(p)}`, title: `${nomeColore(a)} contro ${nomeColore(b)}: ${x.v}–${x.p} – tocca per i dettagli` }, el("div", {}, pct(p)), el("div", { class: "r" }, `${x.v}–${x.p}`));
-        td.addEventListener("click", () => apriColori(a, b, M));
-        tr.append(td);
-      }
-      tbody.append(tr);
-    }
-    t.append(thead, tbody);
-    document.getElementById("matrice").replaceChildren(t);
-  }
-}
-// pannello con tutti i match tra due colori (come apriMatchup, con il nome dei mazzi in ogni match)
-function apriColori(a, b, M) {
-  const lista = M.filter((r) => (coloreDi(r.m1) === a && coloreDi(r.m2) === b) || (coloreDi(r.m1) === b && coloreDi(r.m2) === a))
-    .map((r) => coloreDi(r.m1) === a ? { ...r } : { ...r, m1: r.m2, p1: r.p2, m2: r.m1, p2: r.p1, v1: r.v2, v2: r.v1 })
-    .reverse();
-  const V = lista.reduce((s, r) => s + r.v1, 0), P = lista.reduce((s, r) => s + r.v2, 0);
-  const box = document.getElementById("modal");
-  const chiudi = el("button", { class: "modal-close", "aria-label": "Chiudi" }, "✕");
-  chiudi.addEventListener("click", chiudiModal);
-  box.replaceChildren(
-    el("div", { class: "modal-head" }, pillColore(a), el("span", { class: "vs" }, "vs"), pillColore(b), chiudi),
-    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${V + P} ${V + P === 1 ? "partita" : "partite"} · ${pct(V / (V + P))} per ${nomeColore(a)}`)),
-    ...lista.map((r) => el("div", { class: "item" },
-      el("div", { class: "top" }, el("span", { class: "d" }, fmtData(r.data)), pillMazzo(r.m1), pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), pillMazzo(r.m2), pillTester(r.p2)),
-      el("div", { class: "com" + ((r.com || r.carte) ? "" : " none") }, [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ") || "Nessun commento"))));
-  document.getElementById("modal-bg").classList.add("open");
-}
-function apriMatchup(a, b, M) {
-  const lista = M.filter((r) => (r.m1 === a && r.m2 === b) || (r.m1 === b && r.m2 === a))
-    .map((r) => r.m1 === a ? { ...r } : { ...r, m1: r.m2, p1: r.p2, m2: r.m1, p2: r.p1, v1: r.v2, v2: r.v1 })
-    .reverse();
-  const V = lista.reduce((s, r) => s + r.v1, 0), P = lista.reduce((s, r) => s + r.v2, 0);
-  const box = document.getElementById("modal");
-  const chiudi = el("button", { class: "modal-close", "aria-label": "Chiudi" }, "✕");
-  chiudi.addEventListener("click", chiudiModal);
-  box.replaceChildren(
-    el("div", { class: "modal-head" }, pillMazzo(a), el("span", { class: "vs" }, "vs"), pillMazzo(b), chiudi),
-    el("div", { class: "tot" }, `${V}–${P}`, el("span", { class: "sub", style: "font-family:Inter;font-size:13px;margin-left:8px" }, `${V + P} ${V + P === 1 ? "partita" : "partite"} · ${pct(V / (V + P))} per ${a}`)),
-    ...lista.map((r) => el("div", { class: "item" },
-      el("div", { class: "top" }, el("span", { class: "d" }, fmtData(r.data)), pillTester(r.p1), el("span", { class: "score" }, `${r.v1}–${r.v2}`), pillTester(r.p2)),
-      el("div", { class: "com" + ((r.com || r.carte) ? "" : " none") }, [r.com, r.carte ? "Carte chiave: " + r.carte : ""].filter(Boolean).join(" · ") || "Nessun commento"))));
-  document.getElementById("modal-bg").classList.add("open");
-}
-// ===== Liste dei mazzi (deckbuilder) =====
-const LISTE_API = "https://api.github.com/repos/DomenicoTAO/supreme-fiesta/contents/data.json?ref=master";
-const LISTE_RAW = "https://raw.githubusercontent.com/DomenicoTAO/supreme-fiesta/master/data.json";
-const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
-let datiListe = null; // Promise di { liste, carte }
-function caricaListe() {
-  if (window.VALHALLA_LISTE) return Promise.resolve(window.VALHALLA_LISTE);
-  if (!datiListe) {
-    const liste = fetch(LISTE_API, { headers: { Accept: "application/vnd.github.raw+json" }, cache: "no-store" })
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .catch(() => fetch(LISTE_RAW + "?t=" + Date.now()).then((r) => r.json()));
-    const carte = fetch(CARTE_CSV).then((r) => r.text()).then(parseCSV).catch(() => []);
-    datiListe = Promise.all([liste, carte]).then(([liste, carte]) => ({ liste, carte }));
-    datiListe.catch(() => { datiListe = null; });
-  }
-  return datiListe;
-}
-// lista salvata -> Map(id carta -> copie), più l'elenco delle carte
-function contaLista(l, perImg) {
-  const m = new Map();
-  for (const img of l.imgs || []) { const c = perImg.get(img); const k = c ? c.id : String(img).replace(/\.jpg$/i, ""); m.set(k, (m.get(k) || 0) + 1); }
-  return m;
-}
-async function apriArchetipo(arch) {
-  const box = document.getElementById("modal");
-  const chiudi = () => { const b = el("button", { class: "modal-close", "aria-label": "Chiudi" }, "✕"); b.addEventListener("click", chiudiModal); return b; };
-  const testa = () => { const ic = iconaArch(arch); return el("div", { class: "modal-head" }, el("span", { class: "pill" + (ic ? " conicona" : ""), style: `--c:${coloreMazzo(arch)}` }, ic, arch), chiudi()); };
-  box.replaceChildren(testa(), el("p", { class: "sub" }, "Caricamento delle liste…"));
-  document.getElementById("modal-bg").classList.add("open");
-  let dati;
-  try { dati = await caricaListe(); } catch (e) { box.replaceChildren(testa(), el("p", { class: "err" }, "Non riesco a leggere le liste. Riprova tra poco.")); return; }
-  const perImg = new Map(dati.carte.map((c) => [c.jpg, c]));
-  const perId = new Map(dati.carte.map((c) => [c.id, c]));
-  // carte diverse con lo stesso nome (es. i due Helsmenn): si aggiunge il codice
-  const quanti = new Map(); for (const c of dati.carte) if (!/^A/i.test(c.id)) quanti.set(c.nome, (quanti.get(c.nome) || 0) + 1);
-  const nomeCarta = (id) => { const c = perId.get(id); return !c ? id : (quanti.get(c.nome) > 1 || /^A/i.test(id)) ? `${c.nome} (${id})` : c.nome; };
-  const ordine = new Map(dati.carte.map((c, i) => [c.id, i]));
-  const ordina = (ids) => ids.sort((a, b) => (ordine.get(a) ?? 1e9) - (ordine.get(b) ?? 1e9));
-  const elenco = (m) => ordina([...m.keys()]).flatMap((id, i) => [i ? ", " : "", el("span", { class: "q" }, m.get(id) + "×"), " " + nomeCarta(id)]);
-  const link = (nome) => `deckbuilder.html?lista=${encodeURIComponent(nome)}`;
-  const liste = Object.entries(dati.liste).filter(([, l]) => l.archetipo === arch)
-    .sort((a, b) => String(b[1].data || "").localeCompare(String(a[1].data || "")) || a[0].localeCompare(b[0]));
-  const nuova = el("a", { class: "btn", href: `deckbuilder.html?archetipo=${encodeURIComponent(arch)}` }, "＋ Nuova lista");
-  if (!liste.length) {
-    box.replaceChildren(testa(), el("p", { class: "sub" }, "Nessuna lista salvata con questo archetipo. Nel deckbuilder puoi crearne una o assegnare l'archetipo a una lista esistente."), el("div", { style: "display:flex;padding-bottom:10px" }, nuova));
-    return;
-  }
-  const conti = liste.map(([n, l]) => [n, l, contaLista(l, perImg)]);
-  // nucleo comune: le copie presenti in tutte le liste
-  const nucleo = new Map();
-  if (conti.length > 1) {
-    for (const [id, q] of conti[0][2]) { const min = Math.min(...conti.map(([, , m]) => m.get(id) || 0)); if (min > 0) nucleo.set(id, min); }
-  }
-  const nNucleo = [...nucleo.values()].reduce((s, q) => s + q, 0);
-  const blocchi = conti.map(([nome, l, m]) => {
-    const extra = new Map();
-    for (const [id, q] of m) { const d = q - (nucleo.get(id) || 0); if (d > 0) extra.set(id, d); }
-    const meta = [l.autore, l.data ? fmtData(l.data) : ""].filter(Boolean).join(" · ");
-    return el("div", { class: "lista" },
-      el("div", { class: "top" }, el("span", { class: "nm" }, nome), meta ? el("span", { class: "meta" }, meta) : null, el("a", { href: link(nome) }, "Apri nel deckbuilder →")),
-      l.note ? el("div", { class: "com", style: "font-style:normal" }, l.note) : null,
-      el("div", { class: "carte" }, conti.length > 1 ? el("span", { class: "lab" }, extra.size ? "Oltre al nucleo:" : "Solo il nucleo") : null, extra.size ? elenco(extra) : null));
-  });
-  box.replaceChildren(testa(),
-    el("div", { class: "top", style: "display:flex;align-items:center;gap:8px" }, el("span", { class: "sub", style: "margin:0" }, `${liste.length} ${liste.length === 1 ? "lista" : "liste"}`), nuova),
-    ...[nucleo.size ? el("div", { class: "nucleo carte" }, el("span", { class: "lab" }, `Nucleo comune (${nNucleo} carte):`), elenco(nucleo)) : (conti.length > 1 ? el("p", { class: "sub" }, "Le liste non hanno carte in comune.") : null)].filter(Boolean),
-    ...blocchi);
-}
-
-function chiudiModal() { document.getElementById("modal-bg").classList.remove("open"); }
-document.getElementById("modal-bg").addEventListener("click", (e) => { if (e.target.id === "modal-bg") chiudiModal(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModal(); });
-
 async function carica() {
-  try {
-    // foglio e liste del deckbuilder insieme: si disegna una volta sola, già con colori e simboli degli archetipi
-    // (se le liste tardano più di 5 secondi si disegna lo stesso e si aggiorna quando arrivano)
-    archetipiCaricati = true;
-    const liste = caricaListe().then((d) => { calcolaArchetipi(d); return true; }).catch(() => false);
-    const [reg, maz] = await Promise.all(["Registro", "Mazzi"].map((s) => fetch(csvUrl(s)).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })));
-    const pronte = await Promise.race([liste, new Promise((ok) => setTimeout(() => ok(null), 5000))]);
-    render(parseCSV(reg), parseCSV(maz));
-    if (pronte === null) liste.then((ok) => { if (ok) render(...ultimiDati); });
-  } catch (e) {
-    document.getElementById("sintesi").innerHTML = '<span class="err">Non riesco a leggere i dati dal foglio. Riprova tra poco.</span>';
-    console.error(e);
-  }
+  const prova = (p) => p.catch(() => null);
+  const [registro, liste, uscite, novita, spoiler, carte] = await Promise.all([
+    prova(righe(csv(SHEET, "Registro"))),
+    prova(testo(LISTE_RAW).then((t) => { const d = JSON.parse(t); return Array.isArray(d) ? d.length : Object.keys(d.lists || d).length; })),
+    prova(righe(csv(FOGLIO, "USCITE"))),
+    prova(righe(csv(FOGLIO, "NOVITÀ"))),
+    prova(righe(csv(FOGLIO, "SPOILER"))),
+    prova(righe(CARTE_CSV)),
+  ]);
+  datiDiretti(registro, liste, uscite, novita, spoiler, carte);
 }
-// ===== Carte segnalate (richiesta di Dome, 24/12/2026) =====
-// Scheda "Segnalazioni" del foglio dei test (Data | Codice | Nome | Giudizio | Commento | Autore | Ora), scritta dallo Zap
-// "Valhalla – Segnalazioni carte dalla pagina LCG"; nomi e immagini dalla scheda KODULAR (caricaListe). Testi di chiunque: solo textContent.
-// [chiave, icona, testo per 1, testo per più] ("da testare" e "fix" aggiunti il 27/12/2026, richiesta di Dome)
-const GIUDIZI_SEG = [["forte", "💪", "troppo forte", "troppo forte"], ["scarsa", "🪶", "troppo scarsa", "troppo scarsa"],
-  ["testare", "🧪", "da testare", "da testare"], ["fix", "🔧", "suggerimento fix", "suggerimenti fix"]];
-// Dal 29/12/2026 (richiesta di Dome) ✏️ e 🗑 accanto alle segnalazioni fatte da questo browser, o su tutte con la chiave da
-// amministratore (codice comune in segnalazioni-comuni.js, VH_SEG). SEG_DATI = ultime righe lette, per ridisegnare dopo una modifica.
-let SEG_DATI = { righe: [], carte: [] };
-const ridisegnaSegnalate = () => renderSegnalate(SEG_DATI.righe, SEG_DATI.carte);
-function renderSegnalate(righe, carte) {
-  SEG_DATI = { righe, carte };
-  if (window.VH_SEG) righe = VH_SEG.applicaPendenti(righe);
-  const box = document.getElementById("segnalate");
-  const admin = window.VH_SEG ? VH_SEG.boxAdmin(ridisegnaSegnalate) : null;
-  const perId = new Map((carte || []).map((c) => [c.id, c]));
-  const gruppi = new Map();
-  for (const r of righe) {
-    const id = (r.Codice || "").trim(); if (!id) continue;
-    const g = /forte/i.test(r.Giudizio) ? "forte" : /scars/i.test(r.Giudizio) ? "scarsa" : /testar/i.test(r.Giudizio) ? "testare" : /fix/i.test(r.Giudizio) ? "fix" : ""; if (!g) continue;
-    if (!gruppi.has(id)) gruppi.set(id, []);
-    gruppi.get(id).push({ g, commento: (r.Commento || "").replace(/^'/, ""), autore: (r.Autore || "").replace(/^'/, ""), quando: `${r.Data || ""} ${r.Ora || ""}`.trim(), nome: r.Nome, riga: r });
-  }
-  if (!gruppi.size) { box.replaceChildren(el("p", { class: "sub" }, "Nessuna carta segnalata per ora."), admin); return; }
-  const ordine = [...gruppi].map(([id, v]) => ({ id, v: v.sort((a, b) => b.quando.localeCompare(a.quando)) }))
-    .sort((a, b) => b.v.length - a.v.length || b.v[0].quando.localeCompare(a.v[0].quando));
-  box.replaceChildren(el("div", { class: "seg-grid" }, ...ordine.map(({ id, v }) => {
-    const c = perId.get(id), nome = (c && c.nome) || v[0].nome || id;
-    const n = (g) => v.filter((x) => x.g === g).length;
-    return el("div", { class: "seg" },
-      el("div", { class: "im" }, c && c.png ? el("img", { loading: "lazy", alt: nome, src: `https://drive.google.com/thumbnail?sz=w300&id=${c.png}` }) : null),
-      el("div", { class: "info" },
-        el("div", { class: "nm" }, nome),
-        el("div", { class: "cnt" }, ...GIUDIZI_SEG.filter(([g]) => n(g)).map(([g, ic, uno, piu]) => el("span", { class: g }, `${ic} ${n(g)} ${n(g) === 1 ? uno : piu}`))),
-        el("ul", {}, ...v.map((x) => el("li", { class: x.g }, x.commento || "(senza commento)", " ",
-          el("span", { class: "chi" }, "— " + [x.autore || "anonimo", x.quando ? fmtData(x.quando.slice(0, 10)) : ""].filter(Boolean).join(", ")),
-          window.VH_SEG ? VH_SEG.comandi(x.riga, ridisegnaSegnalate) : null)))));
-  })), admin);
-}
-async function caricaSegnalate() {
-  try {
-    const [testo, dati] = await Promise.all([fetch(csvUrl("Segnalazioni")).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }), caricaListe().catch(() => ({ carte: [] }))]);
-    renderSegnalate(parseCSV(testo), dati.carte);
-  } catch (e) { document.getElementById("segnalate").replaceChildren(el("p", { class: "sub err" }, "Non riesco a leggere le segnalazioni. Riprova tra poco.")); }
-}
-window.VALHALLA_SEGNALATE = renderSegnalate;
-window.VALHALLA_RENDER = render;
-if (!window.VALHALLA_TEST) { carica(); caricaSegnalate(); }
+// prova locale: window.VALHALLA_TEST = true, poi window.VALHALLA_HOME(registro, nListe, uscite, novita, spoiler, carte)
+window.VALHALLA_HOME = datiDiretti;
+if (!window.VALHALLA_TEST) carica();
 </script>
 </body>
 </html>
