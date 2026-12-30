@@ -22,9 +22,9 @@
   .tag { color: var(--muted); font-family: Cinzel, serif; letter-spacing: .08em; margin-top: 6px; }
   .righe { display: flex; justify-content: center; gap: 6px; margin-top: 16px; }
   .righe span { width: 28px; height: 4px; border-radius: 2px; }
-  .gruppo { margin-top: 28px; }
-  .gruppo > h2 { font-family: Cinzel, serif; font-weight: 600; letter-spacing: .06em; font-size: 15px; color: var(--muted); margin: 0 0 12px 2px; text-transform: uppercase; }
-  .schede { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+  .schede { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .schede { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .schede { grid-template-columns: 1fr; } }
   a.scheda { --c: var(--gold); display: flex; gap: 14px; align-items: flex-start; text-decoration: none; color: inherit;
              background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; position: relative; overflow: hidden;
              transition: border-color .15s, transform .15s, background .15s; }
@@ -54,67 +54,59 @@
     </div>
   </header>
 
-  <!-- Homepage (richiesta di Dome, 30/12/2026): una scheda per pagina con descrizione e un dato in diretta.
-       I dati arrivano dai fogli pubblici e da supreme-fiesta; se una lettura non riesce, la pillola resta nascosta. -->
-  <div class="gruppo">
-    <h2>Test</h2>
-    <div class="schede">
-      <a class="scheda" href="matchup.html" style="--c:var(--gold)">
-        <div class="ico">📊</div>
-        <div><h3>Matchup</h3>
-          <p>Classifica dei mazzi, tabella mazzo contro mazzo, chi ha giocato cosa, ultimi match e carte segnalate.</p>
-          <span class="dato" id="d-matchup"></span></div>
-      </a>
-      <a class="scheda" href="deckbuilder.html" style="--c:var(--blu)">
-        <div class="ico">🃏</div>
-        <div><h3>Deckbuilder</h3>
-          <p>Le liste salvate, la costruzione dei mazzi con tutti i filtri e la stampa proxy in PDF.</p>
-          <span class="dato" id="d-liste"></span></div>
-      </a>
-    </div>
-  </div>
-
-  <div class="gruppo">
-    <h2>Carte</h2>
-    <div class="schede">
-      <a class="scheda" href="uscite.html?f=LCG" style="--c:var(--verde)">
-        <div class="ico">📦</div>
-        <div><h3>Uscite LCG</h3>
-          <p>Le carte di ogni uscita LCG, ordinate per colore. Toccando una carta la puoi segnalare (troppo forte, troppo scarsa, da testare, fix).</p>
-          <span class="dato" id="d-lcg"></span></div>
-      </a>
-      <a class="scheda" href="uscite.html?f=GACHA" style="--c:var(--viola)">
-        <div class="ico">🎰</div>
-        <div><h3>Uscite GACHA</h3>
-          <p>Le carte di ogni uscita GACHA, divise per gruppo, con codici e versioni vecchie.</p>
-          <span class="dato" id="d-gacha"></span></div>
-      </a>
-      <a class="scheda" href="novita.html" style="--c:var(--marrone)">
-        <div class="ico">🆕</div>
-        <div><h3>Novità</h3>
-          <p>Le carte aggiornate e quelle nuove, giorno per giorno, con la versione di prima accanto a quella di adesso.</p>
-          <span class="dato" id="d-novita"></span></div>
-      </a>
-      <a class="scheda" href="spoiler.html" style="--c:var(--rosso)">
-        <div class="ico">👁</div>
-        <div><h3>Spoiler</h3>
-          <p>Le prossime carte: quelle già previste nelle uscite ma non ancora nel gioco.</p>
-          <span class="dato" id="d-spoiler"></span></div>
-      </a>
-    </div>
-  </div>
-
-  <div class="gruppo">
-    <h2>Simulatore</h2>
-    <div class="schede">
-      <!-- Pagina privata di Dome (artifact su claude.ai): si apre solo con il suo account, richiesta di Dome 30/12/2026 -->
-      <a class="scheda" href="https://claude.ai/artifact/Ds44ZZQmAJjmDLdXhrfNKw" target="_blank" rel="noopener" style="--c:var(--incolore)">
-        <div class="ico">🐞</div>
-        <div><h3>Da ritestare</h3>
-          <p>I bug del simulatore segnalati su Trello, raggruppati per carta, da ritestare e chiudere.</p>
-          <div class="privata">🔒 Privata: si apre solo con l'account di Dome</div></div>
-      </a>
-    </div>
+  <!-- Homepage (richiesta di Dome, 30/12/2026): una griglia 3×3 con una scheda per pagina, nell'ordine scelto da Dome
+       (simulatore, matchup, deckbuilder, novità, uscite LCG, spoiler, uscite GACHA, da ritestare), con descrizione e un dato
+       in diretta. I dati arrivano dai fogli pubblici e da supreme-fiesta; se una lettura non riesce, la pillola resta nascosta. -->
+  <div class="schede">
+    <a class="scheda" href="https://valhallatcg.it/" target="_blank" rel="noopener" style="--c:var(--gold)">
+      <div class="ico">⚔️</div>
+      <div><h3>Simulatore</h3>
+        <p>Il simulatore per giocare a Valhalla online: è quello dei bug segnalati su Trello.</p>
+        <span class="dato">valhallatcg.it ↗</span></div>
+    </a>
+    <a class="scheda" href="matchup.html" style="--c:var(--gold)">
+      <div class="ico">📊</div>
+      <div><h3>Matchup</h3>
+        <p>Classifica dei mazzi, tabella mazzo contro mazzo, chi ha giocato cosa, ultimi match e carte segnalate.</p>
+        <span class="dato" id="d-matchup"></span></div>
+    </a>
+    <a class="scheda" href="deckbuilder.html" style="--c:var(--blu)">
+      <div class="ico">🃏</div>
+      <div><h3>Deckbuilder</h3>
+        <p>Le liste salvate, la costruzione dei mazzi con tutti i filtri e la stampa proxy in PDF.</p>
+        <span class="dato" id="d-liste"></span></div>
+    </a>
+    <a class="scheda" href="novita.html" style="--c:var(--marrone)">
+      <div class="ico">🆕</div>
+      <div><h3>Novità</h3>
+        <p>Le carte aggiornate e quelle nuove, giorno per giorno, con la versione di prima accanto a quella di adesso.</p>
+        <span class="dato" id="d-novita"></span></div>
+    </a>
+    <a class="scheda" href="uscite.html?f=LCG" style="--c:var(--verde)">
+      <div class="ico">📦</div>
+      <div><h3>Uscite LCG</h3>
+        <p>Le carte di ogni uscita LCG, ordinate per colore. Toccando una carta la puoi segnalare (troppo forte, troppo scarsa, da testare, fix).</p>
+        <span class="dato" id="d-lcg"></span></div>
+    </a>
+    <a class="scheda" href="spoiler.html" style="--c:var(--rosso)">
+      <div class="ico">👁</div>
+      <div><h3>Spoiler</h3>
+        <p>Le prossime carte: quelle già previste nelle uscite ma non ancora nel gioco.</p>
+        <span class="dato" id="d-spoiler"></span></div>
+    </a>
+    <a class="scheda" href="uscite.html?f=GACHA" style="--c:var(--viola)">
+      <div class="ico">🎰</div>
+      <div><h3>Uscite GACHA</h3>
+        <p>Le carte di ogni uscita GACHA, divise per gruppo, con codici e versioni vecchie.</p>
+        <span class="dato" id="d-gacha"></span></div>
+    </a>
+    <!-- Pagina privata di Dome (artifact su claude.ai): si apre solo con il suo account, richiesta di Dome 30/12/2026 -->
+    <a class="scheda" href="https://claude.ai/artifact/Ds44ZZQmAJjmDLdXhrfNKw" target="_blank" rel="noopener" style="--c:var(--incolore)">
+      <div class="ico">🐞</div>
+      <div><h3>Da ritestare</h3>
+        <p>I bug del simulatore segnalati su Trello, raggruppati per carta, da ritestare e chiudere.</p>
+        <div class="privata">🔒 Privata: si apre solo con l'account di Dome</div></div>
+    </a>
   </div>
 
   <footer>Valhalla LCG · dati letti in diretta dai fogli del gioco</footer>
