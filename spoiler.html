@@ -103,9 +103,12 @@
 
 <script>
 // ===== Spoiler (richiesta di Dome, 30/12/2026) =====
-// Tutte le carte di KODULAR il cui codice inizia con i codici scritti da Dome nella scheda SPOILER del foglio VALHALLA
-// (colonne Codice | Titolo, una riga per codice; il codice lo decide Dome dal foglio, scelta sua).
-// Nessuna scritta sopra le immagini (regola di Dome): "token"/"alt art" sotto la carta, nome nello zoom.
+// Le carte che compaiono nelle USCITE ma non sono ancora in KODULAR (i "codici non trovati" delle uscite), comprese quelle con
+// nome "????" o senza nome e disegno segnaposto; escluse quelle con "?" nel codice (scelta di Dome).
+// Le immagini le esporta da Dextrous il controllo carte quando Dome manda /spoiler a Ratatoxic: JPG nella cartella Drive
+// "VALHALLA SPOILER" e una riga per carta nella scheda SPOILER del foglio VALHALLA (Codice | Nome | Colore | Immagine | Aggiornata).
+// La pagina mostra le righe di SPOILER il cui codice non è (ancora) in KODULAR: quando una carta esce davvero sparisce da sola.
+// Nessuna scritta sopra le immagini (regola di Dome), niente codici; nome nello zoom.
 const FOGLIO = "198pW3C_csCRIBGr-4LxTTXCIt4IEmN2Hdw0It_pelK8";
 const CARTE_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTsDKjgwS4CjZM8pPm2LGTwl7WsiHXAEybDegpP-Woffx5wkO8bj71zuwWwYAolIBcUy6V2okRRzNT7/pub?gid=683092613&single=true&output=csv";
 const schedaCSV = (nome) => `https://docs.google.com/spreadsheets/d/${FOGLIO}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(nome)}&t=${Date.now()}`;
@@ -130,23 +133,27 @@ function parseCSV(text) {
   const [head = [], ...body] = rows;
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? "").trim()])));
 }
-const thumb = (id, w = 400) => `https://drive.google.com/thumbnail?sz=w${w}&id=${id}`;
+// Quando /spoiler riesporta una carta il file su Drive tiene lo stesso ID e l'anteprima resterebbe quella vecchia (come nelle
+// novità): la larghezza richiesta cambia un po' con la colonna "Aggiornata", così l'indirizzo cambia a ogni nuova esportazione.
+const variante = (s) => [...String(s || "")].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) % 40;
+const thumb = (id, w = 400, v = 0) => `https://drive.google.com/thumbnail?sz=w${w + v}&id=${id}`;
 const cap = (s) => s ? s[0] + s.slice(1).toLowerCase() : "";
-const gruppoDi = (id) => id.includes("-") ? id.split("-")[0] : (id.match(/^[A-Z]+/) || [id])[0];
 const numero = (id) => { const n = id.match(/(\d+)\D*$/); return n ? +n[1] : 0; };
-// "P4" prende P4-01, P4-02… (non P40-…); "VCM" prende VCM1…VCM7; con il trattino (es. "1-0") vale l'inizio del codice
-const comincia = (id, p) => id === p || gruppoDi(id) === p || (/[-]/.test(p) && id.startsWith(p));
+const nomeVero = (n) => n && !/^\?+$/.test(n.trim()) ? n.trim() : "";
 
-function prepara(righeCarte) {
-  return righeCarte.filter((r) => r.id).map((r, i) => ({
-    i, id: r.id.toUpperCase().trim(), nome: r.nome, png: r.png, colore: (r.colore || "INCOLORE").toUpperCase(),
-    token: String(r.token).toUpperCase() === "TRUE", alt: /^A\d/i.test(r.id),
-  }));
+// righe della scheda SPOILER senza le carte già in KODULAR
+function prepara(righeCarte, righeSpoiler) {
+  const inKodular = new Set(righeCarte.map((r) => String(r.id || "").toUpperCase().trim()).filter(Boolean));
+  const viste = new Set();
+  return righeSpoiler.map((r, i) => ({
+    i, id: String(r.Codice || "").toUpperCase().trim(), nome: nomeVero(r.Nome), png: (r.Immagine || "").trim(),
+    colore: (r.Colore || "INCOLORE").toUpperCase().trim(), token: false, alt: false, v: variante(r.Aggiornata),
+  })).filter((c) => c.id && !c.id.includes("?") && !inKodular.has(c.id) && !viste.has(c.id) && viste.add(c.id));
 }
-const ordina = (arr) => arr.slice().sort((a, b) => (COLORI.indexOf(a.colore) - COLORI.indexOf(b.colore)) || (a.token - b.token) || numero(a.id) - numero(b.id) || a.i - b.i);
+const ordina = (arr) => arr.slice().sort((a, b) => ((COLORI.indexOf(a.colore) + 99) % 99 - (COLORI.indexOf(b.colore) + 99) % 99) || a.i - b.i);
 
 function cartaEl(c) {
-  const img = el("img", { loading: "lazy", alt: c.nome || "", src: c.png ? thumb(c.png) : null });
+  const img = el("img", { loading: "lazy", alt: c.nome || "", src: c.png ? thumb(c.png, 400, c.v) : null });
   const box = el("div", { class: "card", style: `--c:var(--${c.colore.toLowerCase()}, #888)`, title: c.nome || "" },
     el("div", { class: "img" }, el("div", { class: "ph" }, c.nome || ""), c.png ? img : null),
     c.token || c.alt ? el("div", { class: "cap" }, el("span", {}, c.token ? "token" : "alt art")) : null);
@@ -156,7 +163,7 @@ function cartaEl(c) {
 }
 function zoom(c) {
   $("zoom").replaceChildren(...[
-    c.png ? el("img", { src: thumb(c.png, 900), alt: c.nome || "" }) : null,
+    c.png ? el("img", { src: thumb(c.png, 900, c.v), alt: c.nome || "" }) : null,
     el("div", { class: "t" }, c.nome || ""),
     el("div", { class: "s" }, [c.token ? "token" : c.alt ? "alt art" : "", c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · "))].filter(Boolean));
   $("zoom-bg").classList.add("open");
@@ -164,29 +171,26 @@ function zoom(c) {
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
 
-function disegna(carte, righeSpoiler) {
-  const voci = righeSpoiler.map((r) => ({ codice: String(r.Codice || "").toUpperCase().trim(), titolo: (r.Titolo || "").trim() })).filter((v) => v.codice);
-  if (!voci.length) { $("contenuto").replaceChildren(el("div", { class: "stato" }, "Per ora nessuno spoiler.")); return; }
-  $("contenuto").replaceChildren(...voci.map((v) => {
-    const sue = ordina(carte.filter((c) => comincia(c.id, v.codice)));
-    const righe = COLORI.map((col) => sue.filter((c) => c.colore === col)).filter((g) => g.length);
-    return el("section", {},
-      el("div", { class: "uscita-head" }, el("h2", {}, v.titolo || "Spoiler"), el("span", { class: "sub" }, sue.length === 1 ? "1 carta" : `${sue.length} carte`)),
-      sue.length ? righe.map((g) => el("div", { class: "grid riga-colore" }, g.map(cartaEl))) : el("div", { class: "empty" }, "Ancora nessuna carta."));
-  }));
+function disegna(carte) {
+  if (!carte.length) { $("contenuto").replaceChildren(el("div", { class: "stato" }, "Per ora nessuno spoiler.")); return; }
+  const sue = ordina(carte);
+  const colori = [...new Set(sue.map((c) => c.colore))];
+  $("contenuto").replaceChildren(el("section", {},
+    el("div", { class: "uscita-head" }, el("h2", {}, "Prossime carte"), el("span", { class: "sub" }, sue.length === 1 ? "1 carta" : `${sue.length} carte`)),
+    colori.map((col) => el("div", { class: "grid riga-colore" }, sue.filter((c) => c.colore === col).map(cartaEl)))));
 }
 
 async function carica() {
   try {
     const [rc, rs] = await Promise.all([fetch(CARTE_CSV), fetch(schedaCSV("SPOILER"))]);
     if (!rc.ok || !rs.ok) throw new Error("HTTP " + (rc.ok ? rs.status : rc.status));
-    disegna(prepara(parseCSV(await rc.text())), parseCSV(await rs.text()));
+    disegna(prepara(parseCSV(await rc.text()), parseCSV(await rs.text())));
   } catch (e) {
     $("contenuto").replaceChildren(el("div", { class: "stato err" }, "Non riesco a leggere il foglio delle carte. Riprova tra poco."));
   }
 }
 // prova locale: window.VALHALLA_TEST = true, poi window.VALHALLA_SPOILER(righeCarte, righeSpoiler)
-window.VALHALLA_SPOILER = (c, s) => disegna(prepara(c), s);
+window.VALHALLA_SPOILER = (c, s) => disegna(prepara(c, s));
 if (!window.VALHALLA_TEST) carica();
 </script>
 </body>

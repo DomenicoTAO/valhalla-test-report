@@ -102,9 +102,9 @@ Tutto gira nel cloud: il PC di Dome non serve.
 
 ## 2d-bis. Spoiler (`spoiler.html`)
 
-- Richiesta di Dome (30/12/2026): tutte le carte di KODULAR il cui codice inizia con un certo codice. **Il codice lo decide Dome dal foglio** (scelta sua): scheda **SPOILER** del foglio VALHALLA, colonne `Codice | Titolo`, una riga per codice (una sezione per riga; titolo vuoto = "Spoiler"; scheda vuota = "Per ora nessuno spoiler").
-- Corrispondenza (`comincia`): codice uguale, oppure stesso gruppo (`gruppoDi`, la parte prima del trattino: "P4" prende P4-01… ma non P40-…; "VCM" prende VCM1…7), oppure, se il codice scritto ha un trattino, l'inizio del codice.
-- Carte ordinate per colore (a capo tra un colore e l'altro, come le uscite LCG), poi numero; nessuna scritta sopra le immagini, nessun codice; sotto la carta solo "token"/"alt art"; zoom con nome e colore. Linkata da `index.html` e dall'header delle uscite.
+- Richiesta di Dome (30/12/2026): le carte del set in corso o successivo, cioè quelle che compaiono nelle uscite (scheda USCITE) ma non sono ancora in KODULAR (i "codici non trovati" delle uscite). Comprese quelle con nome "????", senza nome o con disegno segnaposto; escluse quelle con "?" nel codice (avranno un codice completo più avanti).
+- Le immagini le prepara il controllo carte quando Dome manda **`/spoiler`** al bot Ratatoxic (comando in `COMANDI` dello Zap dei comandi Ratatoxic, gestito dall'attività programmata del controllo carte, sezione 2d delle sue istruzioni): esporta da Dextrous il JPG a 180 dpi in `KODULAR\SPOILER\<codice>.jpg` sul PC di Dome (sottocartella sincronizzata su Drive, pubblica come KODULAR; il giro normale la ignora) e riscrive la scheda **SPOILER** del foglio VALHALLA: `Codice | Nome | Colore | Immagine` (ID Drive) `| Aggiornata`.
+- La pagina legge SPOILER e KODULAR e mostra solo le righe il cui codice non è (ancora) in KODULAR: quando una carta esce davvero sparisce da sola. Carte per colore (a capo tra un colore e l'altro), poi ordine della scheda; nessuna scritta sopra le immagini, nessun codice, nome nello zoom (niente nome se "????"). `thumb(id, w, v)`: `v` dalla colonna Aggiornata, così dopo una nuova esportazione (stesso ID Drive) l'anteprima non resta quella vecchia. Linkata da `index.html` e dall'header delle uscite.
 - Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_SPOILER(righeCarte, righeSpoiler)`.
 
 ## 2e. Carte segnalate (in fondo a `index.html`)
