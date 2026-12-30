@@ -83,6 +83,9 @@
     .card .cap { font-size: 10px; }
     .lungo { display: none; }
   }
+  .grid.spoiler { grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 12px; }
+  #zoom img { max-width: min(560px, 92vw); max-height: 86vh; }
+  @media (max-width: 600px) { .grid.spoiler { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
 </style>
 </head>
 <body>
@@ -150,10 +153,11 @@ function prepara(righeCarte, righeSpoiler) {
     colore: (r.Colore || "INCOLORE").toUpperCase().trim(), token: false, alt: false, v: variante(r.Aggiornata),
   })).filter((c) => c.id && !c.id.includes("?") && !inKodular.has(c.id) && !viste.has(c.id) && viste.add(c.id));
 }
-const ordina = (arr) => arr.slice().sort((a, b) => ((COLORI.indexOf(a.colore) + 99) % 99 - (COLORI.indexOf(b.colore) + 99) % 99) || a.i - b.i);
+// ordine di codice (P4-01, P4-02 … P4-10: confronto numerico), richiesta di Dome 30/12/2026
+const ordina = (arr) => arr.slice().sort((a, b) => a.id.localeCompare(b.id, "it", { numeric: true }));
 
 function cartaEl(c) {
-  const img = el("img", { loading: "lazy", alt: c.nome || "", src: c.png ? thumb(c.png, 400, c.v) : null });
+  const img = el("img", { loading: "lazy", alt: c.nome || "", src: c.png ? thumb(c.png, 700, c.v) : null });
   const box = el("div", { class: "card", style: `--c:var(--${c.colore.toLowerCase()}, #888)`, title: c.nome || "" },
     el("div", { class: "img" }, el("div", { class: "ph" }, c.nome || ""), c.png ? img : null),
     c.token || c.alt ? el("div", { class: "cap" }, el("span", {}, c.token ? "token" : "alt art")) : null);
@@ -163,7 +167,7 @@ function cartaEl(c) {
 }
 function zoom(c) {
   $("zoom").replaceChildren(...[
-    c.png ? el("img", { src: thumb(c.png, 900, c.v), alt: c.nome || "" }) : null,
+    c.png ? el("img", { src: thumb(c.png, 1400, c.v), alt: c.nome || "" }) : null,
     el("div", { class: "t" }, c.nome || ""),
     el("div", { class: "s" }, [c.token ? "token" : c.alt ? "alt art" : "", c.colore !== "INCOLORE" ? cap(c.colore) : ""].filter(Boolean).join(" · "))].filter(Boolean));
   $("zoom-bg").classList.add("open");
@@ -171,13 +175,13 @@ function zoom(c) {
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
 
+// 5 carte per riga che riempiono tutta la larghezza, senza dividerle per colore (richiesta di Dome, 30/12/2026)
 function disegna(carte) {
   if (!carte.length) { $("contenuto").replaceChildren(el("div", { class: "stato" }, "Per ora nessuno spoiler.")); return; }
   const sue = ordina(carte);
-  const colori = [...new Set(sue.map((c) => c.colore))];
   $("contenuto").replaceChildren(el("section", {},
     el("div", { class: "uscita-head" }, el("h2", {}, "Prossime carte"), el("span", { class: "sub" }, sue.length === 1 ? "1 carta" : `${sue.length} carte`)),
-    colori.map((col) => el("div", { class: "grid riga-colore" }, sue.filter((c) => c.colore === col).map(cartaEl)))));
+    el("div", { class: "grid spoiler" }, sue.map(cartaEl))));
 }
 
 async function carica() {
