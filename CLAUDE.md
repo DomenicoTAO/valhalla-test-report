@@ -100,6 +100,13 @@ Tutto gira nel cloud: il PC di Dome non serve.
 - Pagina: un riquadro per giorno (dal più recente), per ogni carta le immagini "prima → dopo" (o solo quella attuale con "ora"/"nuova") con le etichette **sotto** le immagini, nome, codice, pill "nuova carta" e la frase "cosa cambia". Tocco = zoom.
 - Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_NOVITA(righeCarte, righeNovita, righeVecchie)`.
 
+## 2d-bis. Spoiler (`spoiler.html`)
+
+- Richiesta di Dome (30/12/2026): tutte le carte di KODULAR il cui codice inizia con un certo codice. **Il codice lo decide Dome dal foglio** (scelta sua): scheda **SPOILER** del foglio VALHALLA, colonne `Codice | Titolo`, una riga per codice (una sezione per riga; titolo vuoto = "Spoiler"; scheda vuota = "Per ora nessuno spoiler").
+- Corrispondenza (`comincia`): codice uguale, oppure stesso gruppo (`gruppoDi`, la parte prima del trattino: "P4" prende P4-01… ma non P40-…; "VCM" prende VCM1…7), oppure, se il codice scritto ha un trattino, l'inizio del codice.
+- Carte ordinate per colore (a capo tra un colore e l'altro, come le uscite LCG), poi numero; nessuna scritta sopra le immagini, nessun codice; sotto la carta solo "token"/"alt art"; zoom con nome e colore. Linkata da `index.html` e dall'header delle uscite.
+- Prova locale: `window.VALHALLA_TEST = true` e `window.VALHALLA_SPOILER(righeCarte, righeSpoiler)`.
+
 ## 2e. Carte segnalate (in fondo a `index.html`)
 
 - Sezione "Carte segnalate" (`#segnalate`, richiesta di Dome 24/12/2026): `caricaSegnalate()` legge la scheda **Segnalazioni** (`csvUrl("Segnalazioni")`) e le carte di KODULAR (`caricaListe()`), poi `renderSegnalate(righe, carte)`. Una scheda per carta (immagine piccola a sinistra, niente scritte sopra), conteggi per voce (`GIUDIZI_SEG`: 💪 troppo forte, 🪶 troppo scarsa, 🧪 da testare, 🔧 suggerimenti fix) e i commenti dal più recente, con autore ("anonimo" se vuoto) e data. Carte ordinate per numero di segnalazioni. I testi arrivano da chiunque: solo testo, mai HTML.
