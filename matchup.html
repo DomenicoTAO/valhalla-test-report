@@ -46,6 +46,12 @@
   .seg li.forte { border-left-color: #e07a5f; } .seg li.scarsa { border-left-color: #6aa9e0; }
   .seg li.testare { border-left-color: #d9b65b; } .seg li.fix { border-left-color: #b48ee0; }
   .seg li .chi { color: var(--muted); font-size: 12px; }
+  /* gruppi per voce (01/01/2027) */
+  .seg-gruppo { margin: 0 0 18px; }
+  .seg-gruppo h3 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; }
+  .seg-gruppo h3 .n { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .seg-gruppo.forte h3 { color: #f0a890; } .seg-gruppo.scarsa h3 { color: #9cc6ee; }
+  .seg-gruppo.testare h3 { color: #ead08a; } .seg-gruppo.fix h3 { color: #cdb2ee; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
   .grid2 section { margin-bottom: 0; }
   /* Tester stretta, "Chi ha giocato cosa" con tutto il resto (richiesta di Dome, 21/12/2026) */
@@ -607,8 +613,9 @@ async function carica() {
 // Scheda "Segnalazioni" del foglio dei test (Data | Codice | Nome | Giudizio | Commento | Autore | Ora), scritta dallo Zap
 // "Valhalla – Segnalazioni carte dalla pagina LCG"; nomi e immagini dalla scheda KODULAR (caricaListe). Testi di chiunque: solo textContent.
 // [chiave, icona, testo per 1, testo per più] ("da testare" e "fix" aggiunti il 27/12/2026, richiesta di Dome)
-const GIUDIZI_SEG = [["forte", "💪", "troppo forte", "troppo forte"], ["scarsa", "🪶", "troppo scarsa", "troppo scarsa"],
-  ["testare", "🧪", "da testare", "da testare"], ["fix", "🔧", "suggerimento fix", "suggerimenti fix"]];
+const GIUDIZI_SEG = [["forte", "💪", "troppo forte", "troppo forte", "Troppo forte"], ["scarsa", "🪶", "troppo scarsa", "troppo scarsa", "Troppo scarsa"],
+  ["testare", "🧪", "da testare", "da testare", "Da testare"], ["fix", "🔧", "suggerimento fix", "suggerimenti fix", "Suggerimento fix da fare"]];
+const ORDINE_SEG = ["testare", "fix", "forte", "scarsa"]; // ordine dei gruppi nella pagina
 // Dal 29/12/2026 (richiesta di Dome) ✏️ e 🗑 accanto alle segnalazioni fatte da questo browser, o su tutte con la chiave da
 // amministratore (codice comune in segnalazioni-comuni.js, VH_SEG). SEG_DATI = ultime righe lette, per ridisegnare dopo una modifica.
 let SEG_DATI = { righe: [], carte: [] };
@@ -627,20 +634,28 @@ function renderSegnalate(righe, carte) {
     gruppi.get(id).push({ g, commento: (r.Commento || "").replace(/^'/, ""), autore: (r.Autore || "").replace(/^'/, ""), quando: `${r.Data || ""} ${r.Ora || ""}`.trim(), nome: r.Nome, riga: r });
   }
   if (!gruppi.size) { box.replaceChildren(el("p", { class: "sub" }, "Nessuna carta segnalata per ora."), admin); return; }
-  const ordine = [...gruppi].map(([id, v]) => ({ id, v: v.sort((a, b) => b.quando.localeCompare(a.quando)) }))
-    .sort((a, b) => b.v.length - a.v.length || b.v[0].quando.localeCompare(a.v[0].quando));
-  box.replaceChildren(el("div", { class: "seg-grid" }, ...ordine.map(({ id, v }) => {
+  // divise per voce (richiesta di Dome, 01/01/2027): un gruppo per voce, nell'ordine di ORDINE_SEG; una carta con più voci
+  // compare in ogni gruppo con i soli commenti di quella voce
+  const scheda = (id, v) => {
     const c = perId.get(id), nome = (c && c.nome) || v[0].nome || id;
-    const n = (g) => v.filter((x) => x.g === g).length;
     return el("div", { class: "seg" },
       el("div", { class: "im" }, c && c.png ? el("img", { loading: "lazy", alt: nome, src: `https://drive.google.com/thumbnail?sz=w300&id=${c.png}` }) : null),
       el("div", { class: "info" },
         el("div", { class: "nm" }, nome),
-        el("div", { class: "cnt" }, ...GIUDIZI_SEG.filter(([g]) => n(g)).map(([g, ic, uno, piu]) => el("span", { class: g }, `${ic} ${n(g)} ${n(g) === 1 ? uno : piu}`))),
         el("ul", {}, ...v.map((x) => el("li", { class: x.g }, x.commento || "(senza commento)", " ",
           el("span", { class: "chi" }, "— " + [x.autore || "anonimo", x.quando ? fmtData(x.quando.slice(0, 10)) : ""].filter(Boolean).join(", ")),
           window.VH_SEG ? VH_SEG.comandi(x.riga, ridisegnaSegnalate) : null)))));
-  })), admin);
+  };
+  const sezioni = ORDINE_SEG.map((g) => {
+    const [, ic, , , titolo] = GIUDIZI_SEG.find((x) => x[0] === g);
+    const carte = [...gruppi].map(([id, v]) => ({ id, v: v.filter((x) => x.g === g).sort((a, b) => b.quando.localeCompare(a.quando)) }))
+      .filter((x) => x.v.length).sort((a, b) => b.v.length - a.v.length || b.v[0].quando.localeCompare(a.v[0].quando));
+    if (!carte.length) return null;
+    return el("div", { class: "seg-gruppo " + g },
+      el("h3", {}, `${ic} ${titolo}`, el("span", { class: "n" }, `${carte.length} ${carte.length === 1 ? "carta" : "carte"}`)),
+      el("div", { class: "seg-grid" }, ...carte.map(({ id, v }) => scheda(id, v))));
+  });
+  box.replaceChildren(...sezioni.filter(Boolean), admin);
 }
 async function caricaSegnalate() {
   try {
