@@ -145,14 +145,25 @@ const cap = (s) => s ? s[0] + s.slice(1).toLowerCase() : "";
 const numero = (id) => { const n = id.match(/(\d+)\D*$/); return n ? +n[1] : 0; };
 const nomeVero = (n) => n && !/^\?+$/.test(n.trim()) ? n.trim() : "";
 
-// righe della scheda SPOILER senza le carte già in KODULAR
-function prepara(righeCarte, righeSpoiler) {
+// righe della scheda SPOILER senza le carte già in KODULAR, più (dal 01/01/2027, richiesta di Dome) le alt art di KODULAR
+// (codice che inizia con A) che non sono in nessuna uscita: né tra le "Carte singole" né con il loro gruppo (es. A1) nei "Gruppi".
+// Se la scheda USCITE non si legge, le alt art non si aggiungono (altrimenti comparirebbero tutte).
+const codiciUscita = (s) => String(s || "").split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+const gruppoDi = (id) => id.includes("-") ? id.split("-")[0] : id;
+function prepara(righeCarte, righeSpoiler, righeUscite) {
   const inKodular = new Set(righeCarte.map((r) => String(r.id || "").toUpperCase().trim()).filter(Boolean));
   const viste = new Set();
-  return righeSpoiler.map((r, i) => ({
+  const daFoglio = righeSpoiler.map((r, i) => ({
     i, id: String(r.Codice || "").toUpperCase().trim(), nome: nomeVero(r.Nome), png: (r.Immagine || "").trim(),
     colore: (r.Colore || "INCOLORE").toUpperCase().trim(), token: false, alt: false, v: variante(r.Aggiornata),
   })).filter((c) => c.id && !c.id.includes("?") && !inKodular.has(c.id) && !viste.has(c.id) && viste.add(c.id));
+  if (!righeUscite) return daFoglio;
+  const singole = new Set(righeUscite.flatMap((u) => codiciUscita(u["Carte singole"])));
+  const gruppi = new Set(righeUscite.flatMap((u) => codiciUscita(u.Gruppi)));
+  const alt = righeCarte.map((r, i) => ({ i: 1000 + i, id: String(r.id || "").toUpperCase().trim(), nome: nomeVero(r.nome), png: (r.png || "").trim(),
+    colore: (r.colore || "INCOLORE").toUpperCase().trim(), token: false, alt: true, v: 0 }))
+    .filter((c) => /^A\d/.test(c.id) && !singole.has(c.id) && !gruppi.has(gruppoDi(c.id)) && !viste.has(c.id) && viste.add(c.id));
+  return daFoglio.concat(alt);
 }
 // ordine di codice (P4-01, P4-02 … P4-10: confronto numerico), richiesta di Dome 30/12/2026
 const ordina = (arr) => arr.slice().sort((a, b) => a.id.localeCompare(b.id, "it", { numeric: true }));
@@ -187,15 +198,16 @@ function disegna(carte) {
 
 async function carica() {
   try {
-    const [rc, rs] = await Promise.all([fetch(CARTE_CSV), fetch(schedaCSV("SPOILER"))]);
+    const [rc, rs, ru] = await Promise.all([fetch(CARTE_CSV), fetch(schedaCSV("SPOILER")), fetch(schedaCSV("USCITE")).catch(() => null)]);
     if (!rc.ok || !rs.ok) throw new Error("HTTP " + (rc.ok ? rs.status : rc.status));
-    disegna(prepara(parseCSV(await rc.text()), parseCSV(await rs.text())));
+    const uscite = ru && ru.ok ? parseCSV(await ru.text()) : null;
+    disegna(prepara(parseCSV(await rc.text()), parseCSV(await rs.text()), uscite));
   } catch (e) {
     $("contenuto").replaceChildren(el("div", { class: "stato err" }, "Non riesco a leggere il foglio delle carte. Riprova tra poco."));
   }
 }
-// prova locale: window.VALHALLA_TEST = true, poi window.VALHALLA_SPOILER(righeCarte, righeSpoiler)
-window.VALHALLA_SPOILER = (c, s) => disegna(prepara(c, s));
+// prova locale: window.VALHALLA_TEST = true, poi window.VALHALLA_SPOILER(righeCarte, righeSpoiler, righeUscite)
+window.VALHALLA_SPOILER = (c, s, u) => disegna(prepara(c, s, u || null));
 if (!window.VALHALLA_TEST) carica();
 </script>
 </body>

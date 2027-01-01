@@ -94,7 +94,7 @@
     <a class="scheda" href="spoiler.html" style="--c:var(--rosso)">
       <div class="ico">👁</div>
       <div><h3>Spoiler</h3>
-        <p>Le prossime carte: quelle già previste nelle uscite ma non ancora nel gioco.</p>
+        <p>Le prossime carte: quelle già previste nelle uscite ma non ancora nel gioco, e le alt art non ancora in nessuna uscita.</p>
         <span class="dato" id="d-spoiler"></span></div>
     </a>
     <a class="scheda" href="uscite.html?f=GACHA" style="--c:var(--viola)">
@@ -162,8 +162,15 @@ function datiDiretti(registro, liste, uscite, novita, spoiler, carte) {
     if (date.length) scrivi("d-novita", `ultimo aggiornamento ${dataIt(date[date.length - 1])}`);
   }
   if (spoiler && carte) {
+    // come la pagina spoiler: righe di SPOILER non ancora in KODULAR + alt art (codice A…) che non sono in nessuna uscita
     const inGioco = new Set(carte.map((c) => (c.id || "").toUpperCase().trim()));
-    const n = new Set(spoiler.map((s) => (s.Codice || "").toUpperCase().trim()).filter((c) => c && !c.includes("?") && !inGioco.has(c))).size;
+    const cod = new Set(spoiler.map((s) => (s.Codice || "").toUpperCase().trim()).filter((c) => c && !c.includes("?") && !inGioco.has(c)));
+    if (uscite) {
+      const lista = (v) => String(v || "").split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+      const singole = new Set(uscite.flatMap((u) => lista(u["Carte singole"]))), gruppi = new Set(uscite.flatMap((u) => lista(u.Gruppi)));
+      for (const c of inGioco) if (/^A\d/.test(c) && !singole.has(c) && !gruppi.has(c.split("-")[0])) cod.add(c);
+    }
+    const n = cod.size;
     scrivi("d-spoiler", n ? plur(n, "carta in arrivo", "carte in arrivo") : "per ora nessuno spoiler");
   }
 }
