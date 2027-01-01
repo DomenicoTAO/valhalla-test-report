@@ -187,13 +187,16 @@ function zoom(c) {
 $("zoom-bg").addEventListener("click", () => $("zoom-bg").classList.remove("open"));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("zoom-bg").classList.remove("open"); });
 
-// 5 carte per riga che riempiono tutta la larghezza, senza dividerle per colore (richiesta di Dome, 30/12/2026)
+// 5 carte per riga che riempiono tutta la larghezza, senza dividerle per colore (richiesta di Dome, 30/12/2026);
+// dal 01/01/2027 (richiesta di Dome) un gruppo per ogni codice prima del trattino (P4, A1, …), in ordine di codice.
 function disegna(carte) {
   if (!carte.length) { $("contenuto").replaceChildren(el("div", { class: "stato" }, "Per ora nessuno spoiler.")); return; }
   const sue = ordina(carte);
-  $("contenuto").replaceChildren(el("section", {},
-    el("div", { class: "uscita-head" }, el("h2", {}, "Prossime carte"), el("span", { class: "sub" }, sue.length === 1 ? "1 carta" : `${sue.length} carte`)),
-    el("div", { class: "grid spoiler" }, sue.map(cartaEl))));
+  const gruppi = new Map();
+  for (const c of sue) { const g = gruppoDi(c.id); if (!gruppi.has(g)) gruppi.set(g, []); gruppi.get(g).push(c); }
+  $("contenuto").replaceChildren(...[...gruppi].map(([g, lista]) => el("section", {},
+    el("div", { class: "uscita-head" }, el("h2", {}, g), el("span", { class: "sub" }, lista.length === 1 ? "1 carta" : `${lista.length} carte`)),
+    el("div", { class: "grid spoiler" }, lista.map(cartaEl)))));
 }
 
 async function carica() {
